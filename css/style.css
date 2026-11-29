@@ -81,3 +81,67 @@ textarea:focus {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--orange-persimmon);
 }
+
+/* 極簡單色 SVG 編輯按鈕（Theme 4B 群青藍） */
+.btn-icon-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--blue-ultramarine);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-icon-edit svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.btn-icon-edit:hover {
+  color: #0066B3;
+  background-color: var(--cream-buffer);
+  border-color: rgba(0, 78, 137, 0.16);
+}
+
+.btn-icon-edit:active {
+  color: var(--blue-prussian);
+  background-color: rgba(0, 78, 137, 0.12);
+}
+
+.btn-icon-edit:focus-visible {
+  outline: 2px solid var(--orange-persimmon);
+  outline-offset: 2px;
+  background-color: var(--cream-buffer);
+}
+
+.btn-icon-edit:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* 全站表格金額與數值欄位右對齊及等寬數字 */
+.num-cell,
+table td.text-right,
+table th.text-right,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.num-cell,
+table td.text-right {
+  text-align: right;
+  white-space: nowrap;
+}
+
+table th.text-right {
+  text-align: right;
+}

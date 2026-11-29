@@ -107,7 +107,12 @@ function getAllPureEngClosedCases() {
 }
 
 function getProgressYearsForScope(scope) {
-  const src = scope === "CLOSED" ? getAllPureEngClosedCases() : getAllPureEngActiveCases();
+  const isBranchUser = v2AuthState.role === "branch" && Boolean(v2AuthState.branch);
+  const myBranchKey = isBranchUser ? v2NormBranch(v2AuthState.branch) : "";
+  const rawSrc = scope === "CLOSED" ? getAllPureEngClosedCases() : getAllPureEngActiveCases();
+  const src = isBranchUser
+    ? rawSrc.filter(c => v2NormBranch(c["分署"]) === myBranchKey)
+    : rawSrc;
   return Array.from(new Set(src.map(c => String(c["核定年度"])).filter(Boolean)))
     .sort((a, b) => Number(b) - Number(a));
 }
@@ -124,6 +129,16 @@ function syncProgressYearOptions() {
 }
 
 function onProgressScopeChange() {
+  const scope = document.getElementById("selProgScope")?.value || "ACTIVE";
+  const alertSel = document.getElementById("selProgAlert");
+  if (alertSel) {
+    if (scope === "CLOSED") {
+      alertSel.value = "ALL";
+      alertSel.disabled = true;
+    } else {
+      alertSel.disabled = false;
+    }
+  }
   syncProgressYearOptions();
   renderProgressTableBody();
 }
@@ -226,10 +241,15 @@ function renderProgressView() {
     `;
   }
 
-  const closedEng = getAllPureEngClosedCases();
+  const allClosedEng = getAllPureEngClosedCases();
+  const closedEng = isBranchUser
+    ? allClosedEng.filter(c => v2NormBranch(c["分署"]) === myBranchKey)
+    : allClosedEng;
   const years = getProgressYearsForScope(prev.scope);
   const branchSelectDisabled = isBranchUser ? "disabled" : "";
   const effectiveBranchVal = isBranchUser ? myBranchKey : prev.branch;
+  const isClosedScope = prev.scope === "CLOSED";
+  const alertSelectDisabled = isClosedScope ? "disabled" : "";
 
   container.innerHTML = `
     ${bannerHtml}
@@ -279,7 +299,7 @@ function renderProgressView() {
           <option value="施工中">施工中</option>
           <option value="已完工">已完工</option>
         </select>
-        <select id="selProgAlert" onchange="renderProgressTableBody()" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557]">
+        <select id="selProgAlert" onchange="renderProgressTableBody()" ${alertSelectDisabled} class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557] disabled:bg-slate-100">
           <option value="ALL">全部預警篩選</option>
           <option value="PENDING">待補期程 / 本月未更新</option>
           <option value="LAG">進度落後（實際 ＜ 預定）</option>
@@ -324,7 +344,11 @@ function renderProgressView() {
   }
   if (document.getElementById("selProgBranch")) document.getElementById("selProgBranch").value = effectiveBranchVal;
   if (document.getElementById("selProgStage")) document.getElementById("selProgStage").value = prev.stage;
-  if (document.getElementById("selProgAlert")) document.getElementById("selProgAlert").value = prev.alert;
+  const alertSel = document.getElementById("selProgAlert");
+  if (alertSel) {
+    alertSel.disabled = isClosedScope;
+    alertSel.value = isClosedScope ? "ALL" : prev.alert;
+  }
   if (document.getElementById("txtProgKeyword")) document.getElementById("txtProgKeyword").value = prev.kw;
 
   renderProgressTableBody();
@@ -337,7 +361,11 @@ function quickFilterProgressAlert(alertMode) {
     syncProgressYearOptions();
   }
   const sel = document.getElementById("selProgAlert");
-  if (sel) { sel.value = alertMode; renderProgressTableBody(); }
+  if (sel) {
+    sel.disabled = false;
+    sel.value = alertMode;
+    renderProgressTableBody();
+  }
 }
 
 function getFilteredProgressRows() {
@@ -352,13 +380,15 @@ function getFilteredProgressRows() {
     const derivedSt = deriveClientProgressStage(c);
     if (stage !== "ALL" && derivedSt !== stage) return false;
 
-    const planP = parseFloat(c["預定進度_%"]) || 0;
-    const actP = parseFloat(c["實際進度_%"]) || 0;
-    const issues = checkCasePendingIssues(c, todayStr, curMonth);
+    if (scope !== "CLOSED") {
+      const planP = parseFloat(c["預定進度_%"]) || 0;
+      const actP = parseFloat(c["實際進度_%"]) || 0;
+      const issues = checkCasePendingIssues(c, todayStr, curMonth);
 
-    if (alert === "PENDING" && issues.length === 0) return false;
-    if (alert === "LAG" && !(actP < planP && derivedSt !== "已完工")) return false;
-    if (alert === "NO_PLAN_DATE" && (String(c["預定決標日"] || "").trim() && String(c["預定完工日"] || "").trim())) return false;
+      if (alert === "PENDING" && issues.length === 0) return false;
+      if (alert === "LAG" && !(actP < planP && derivedSt !== "已完工")) return false;
+      if (alert === "NO_PLAN_DATE" && (String(c["預定決標日"] || "").trim() && String(c["預定完工日"] || "").trim())) return false;
+    }
 
     if (kw) {
       const hay = `${c.case_uid} ${c["工程編號"]} ${c["案件名稱"]} ${c["pcc_tender_id"] || ""} ${c["縣市"]} ${c["溪別"] || ""}`.toLowerCase();

@@ -299,7 +299,7 @@ function syncV2AuthUI() {
   const badge = document.getElementById("v2AuthStatusBadge");
   if (badge) {
     if (v2AuthState.role === "admin") {
-      badge.innerHTML = `<span class="px-2 py-0.5 rounded bg-[#ED6D35]/15 text-[#ED6D35]">系統管理（最高權限）</span>`;
+      badge.innerHTML = `<span class="px-2 py-0.5 rounded bg-[#ED6D35]/15 text-[#ED6D35]">系統管理</span>`;
     } else if (v2AuthState.role === "budget") {
       badge.innerHTML = `<span class="px-2 py-0.5 rounded bg-[#004E89]/15 text-[#004E89]">經費登載（專責編輯）</span>`;
     } else if (v2AuthState.role === "progress") {
@@ -380,7 +380,10 @@ async function loadV2LifecycleData(forceNotify) {
       String(c["核定年度"]) === latestYr
     );
     const allActiveList = v2ActiveCases.filter(c => c.lifecycle_stage !== "撤案" && c.lifecycle_stage !== "已結案入庫");
-    const pureEngCount = allActiveList.filter(v2IsPureEngineering).length;
+    const pureEngCount = v2ActiveCases.filter(c => {
+      const stage = String(c.lifecycle_stage || "").trim();
+      return stage !== "撤案" && stage !== "已結案" && stage !== "已結案入庫" && v2IsPureEngineering(c);
+    }).length;
     const ecoCount = (json.ecologicalCases || []).length;
 
     const navApproved = document.getElementById("navBadgeApproved");
@@ -523,14 +526,17 @@ function renderApprovalView() {
 
       <div class="flex flex-wrap items-center gap-2">
         ${isAdmin ? `
-          <button type="button" onclick="openV2ApprovalCreateModal()" class="px-3 py-1 rounded bg-white hover:bg-[#FAF3E0] text-[#1D3557] border border-[#1D3557]/25 font-bold transition">＋ 新增案件</button>
-          <button type="button" onclick="openV2PullFromMasterModal()" class="px-3 py-1 rounded bg-white hover:bg-[#FAF3E0] text-[#004E89] border border-[#004E89]/35 font-bold transition">帶入總庫年度</button>
-          <button type="button" onclick="triggerV2ApprovalExcelInput()" class="px-3 py-1 rounded bg-[#ED6D35] hover:bg-[#D65A24] text-white font-bold transition">匯入核定 Excel</button>
+          <button type="button" onclick="openV2ApprovalCreateModal()" class="px-3 py-1 rounded bg-white hover:bg-[#FAF3E0] text-[#1D3557] border border-[#1D3557]/25 font-bold transition">+ 新增</button>
+          <button type="button" onclick="openV2PullFromMasterModal()" class="px-3 py-1 rounded bg-white hover:bg-[#FAF3E0] text-[#004E89] border border-[#004E89]/35 font-bold transition">帶入年度</button>
+          <button type="button" onclick="triggerV2ApprovalExcelInput()" class="px-3 py-1 rounded bg-[#ED6D35] hover:bg-[#D65A24] text-white font-bold transition">↑ 匯入 Excel</button>
         ` : `<span class="text-[11px] text-[#1D3557]/60">唯讀檢視（僅系統管理可匯入與編輯）</span>`}
       </div>
     </div>
 
     <!-- 主表格（新增動態介接「執行狀態」欄） -->
+    <div class="flex justify-end mb-1">
+      <span class="text-[11px] text-[#1D3557]/55">單位：千元</span>
+    </div>
     <div class="overflow-x-auto bg-white border border-[#1D3557]/15 rounded">
       <table class="w-full text-left border-collapse text-xs">
         <thead class="sticky top-0 z-10">
@@ -709,7 +715,7 @@ function renderApprovalTableBody() {
           <span class="inline-block px-2 py-0.5 rounded border text-[11px] font-bold ${execState.badgeCls}">${escapeHtmlAttr(execState.label)}</span>
         </td>
         <td class="px-2 py-2 text-center">${c["地方關切"] ? `<span class="inline-block px-1.5 py-0.5 rounded bg-[#FAF3E0] text-[#004E89] border border-[#004E89]/25 text-[11px]">${escapeHtmlAttr(c["地方關切"])}</span>` : "-"}</td>
-        ${isAdmin ? `<td class="px-2 py-2 text-center whitespace-nowrap"><button type="button" onclick="openV2ApprovalEditModal('${c.case_uid}')" class="px-2.5 py-1 rounded bg-[#FAF3E0] hover:bg-[#ED6D35] text-[#1D3557] hover:text-white border border-[#1D3557]/20 font-bold text-[11px] transition">編輯</button></td>` : ""}
+        ${isAdmin ? `<td class="px-2 py-2 text-center whitespace-nowrap"><button type="button" onclick="openV2ApprovalEditModal('${c.case_uid}')" class="btn-icon-edit" title="編輯" aria-label="編輯"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path></svg></button></td>` : ""}
       </tr>
     `;
   }).join("");

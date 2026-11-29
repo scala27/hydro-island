@@ -219,6 +219,7 @@ function populateDropdownOptions() {
   const latest = yearList[0];
   selStart.value = latest;
   selEnd.value = latest;
+  if ($("filterNature")) $("filterNature").value = "ALL";
   onDimensionChange();
 }
 
@@ -232,15 +233,15 @@ function onDimensionChange() {
   const branches = Array.from(new Set(allRecords.map(r => r["分署"]).filter(Boolean)))
     .sort((a, b) => (CHINESE_NUM_ORDER[a] || 99) - (CHINESE_NUM_ORDER[b] || 99));
   if (dim === "branch") {
-    $("lblTarget").textContent = "分署別：";
-    $("lblSubFilter").textContent = "縣市別：";
-    $("selTarget").innerHTML = ["【全部分署】", ...branches].map(v => `<option value="${v}">${v}</option>`).join("");
-    $("selSubFilter").innerHTML = ["【全部縣市】", ...STD_22_COUNTIES].map(v => `<option value="${v}">${v}</option>`).join("");
+    if ($("lblTarget")) $("lblTarget").textContent = "分署";
+    if ($("lblSubFilter")) $("lblSubFilter").textContent = "縣市";
+    $("selTarget").innerHTML = ["全部分署", ...branches].map(v => `<option value="${v}">${v}</option>`).join("");
+    $("selSubFilter").innerHTML = ["全部縣市", ...STD_22_COUNTIES].map(v => `<option value="${v}">${v}</option>`).join("");
   } else {
-    $("lblTarget").textContent = "縣市別：";
-    $("lblSubFilter").textContent = "分署別：";
-    $("selTarget").innerHTML = ["【全部縣市】", ...STD_22_COUNTIES].map(v => `<option value="${v}">${v}</option>`).join("");
-    $("selSubFilter").innerHTML = ["【全部分署】", ...branches].map(v => `<option value="${v}">${v}</option>`).join("");
+    if ($("lblTarget")) $("lblTarget").textContent = "縣市";
+    if ($("lblSubFilter")) $("lblSubFilter").textContent = "分署";
+    $("selTarget").innerHTML = ["全部縣市", ...STD_22_COUNTIES].map(v => `<option value="${v}">${v}</option>`).join("");
+    $("selSubFilter").innerHTML = ["全部分署", ...branches].map(v => `<option value="${v}">${v}</option>`).join("");
   }
   applyFilters();
 }
@@ -266,23 +267,41 @@ function applyFilters() {
   const sY = parseInt($("selYearStart")?.value || "0", 10);
   const eY = parseInt($("selYearEnd")?.value || "999", 10);
   const dim = $("selDimension")?.value || "branch";
-  const target = $("selTarget")?.value || "【全部分署】";
-  const sub = $("selSubFilter")?.value || "【全部縣市】";
+  const target = $("selTarget")?.value || (dim === "branch" ? "全部分署" : "全部縣市");
+  const sub = $("selSubFilter")?.value || (dim === "branch" ? "全部縣市" : "全部分署");
+  const natureFilter = $("filterNature")?.value || "ALL";
   const kw = normalizeText($("txtKeyword")?.value || "").toLowerCase();
   const onlyConcern = Boolean($("chkOnlyConcern")?.checked);
   const selectedCats = Array.from(document.querySelectorAll(".cat-chk:checked")).map(c => c.value);
+  const isAllBranch = v => !v || v === "全部分署" || v === "【全部分署】";
+  const isAllCounty = v => !v || v === "全部縣市" || v === "【全部縣市】";
 
   filteredRecords = allRecords.filter(r => {
     const yr = parseInt(r["年度"], 10);
     if (yr < sY || yr > eY) return false;
     if (!selectedCats.includes(r["類別"])) return false;
+    if (natureFilter !== "ALL") {
+      const rawNature = normalizeText(`${r["附表"] || ""} ${r["性質"] || ""}`);
+      const natureText = typeof formatAppendixToNature === "function"
+        ? formatAppendixToNature(r["附表"] || r["性質"] || "")
+        : rawNature;
+      if (natureFilter === "河川") {
+        if (!(natureText === "河川" || rawNature.includes("河川"))) return false;
+      } else if (natureFilter === "海岸") {
+        if (!(rawNature.includes("海岸") || natureText === "海岸" || natureText === "土地調適")) return false;
+      } else if (natureFilter === "區域排水") {
+        if (!(natureText === "區排" || natureText === "區域排水" || rawNature.includes("區排") || rawNature.includes("區域排水"))) return false;
+      } else if (natureText !== natureFilter && !rawNature.includes(natureFilter)) {
+        return false;
+      }
+    }
     if (onlyConcern && !r["地方關切"]) return false;
     if (dim === "branch") {
-      if (target !== "【全部分署】" && r["分署"] !== target) return false;
-      if (sub !== "【全部縣市】" && !r["縣市"].includes(sub)) return false;
+      if (!isAllBranch(target) && r["分署"] !== target) return false;
+      if (!isAllCounty(sub) && !r["縣市"].includes(sub)) return false;
     } else {
-      if (target !== "【全部縣市】" && !r["縣市"].includes(target)) return false;
-      if (sub !== "【全部分署】" && r["分署"] !== sub) return false;
+      if (!isAllCounty(target) && !r["縣市"].includes(target)) return false;
+      if (!isAllBranch(sub) && r["分署"] !== sub) return false;
     }
     if (kw && !`${r["案件名稱"]} ${r["水系"]} ${r["溪別"] || ""} ${r["工程編號"]} ${r["備註資訊"]} ${r["地方關切"]}`.toLowerCase().includes(kw)) return false;
     return true;
@@ -369,6 +388,9 @@ function renderDetailTable() {
   tbody.innerHTML = displayRows.map((r, idx) => {
     const bg = idx % 2 === 0 ? "bg-[#F7F5F0]/75" : "bg-white";
     const natureText = typeof formatAppendixToNature === "function" ? formatAppendixToNature(r["附表"]) : r["附表"];
+    const rawWater = normalizeText(r["水系"]);
+    const rawStream = normalizeText(r["溪別"]);
+    const displayWater = (rawWater && rawWater !== "-") ? rawWater : ((rawStream && rawStream !== "-") ? rawStream : "-");
     const editBtn = isAdmin ? `<td class="px-1.5 py-1.5 text-center"><button onclick='openEditModal(${JSON.stringify(r).replace(/'/g, "&#39;")})' class="text-[#004E89] hover:text-[#ED6D35] font-bold">✎</button></td>` : "";
     return `
       <tr class="${bg} hover:bg-[#FAF3E0]/75">
@@ -377,7 +399,7 @@ function renderDetailTable() {
         <td class="px-1.5 py-1.5">${renderCollapsibleCell(r["類別"], 4, true)}</td>
         <td class="px-1.5 py-1.5 text-center font-medium">${r["分署"] || "-"}</td>
         <td class="px-1.5 py-1.5">${renderCollapsibleCell(r["縣市"], 3, true)}</td>
-        <td class="px-1.5 py-1.5">${renderCollapsibleCell(r["水系"], 4, true)}</td>
+        <td class="px-1.5 py-1.5">${renderCollapsibleCell(displayWater, 4, true)}</td>
         <td class="px-2 py-1.5 font-medium text-[#1D3557] truncate" title="${escapeHtmlAttr(r["案件名稱"])}">${r["案件名稱"]}</td>
         <td class="px-1.5 py-1.5 text-right">${formatIntThousand(r["核定經費_千元"])}</td>
         <td class="px-1.5 py-1.5 text-right">${formatIntThousand(r["可支用經費_千元"])}</td>

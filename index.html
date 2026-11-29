@@ -191,23 +191,23 @@
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#1D3557]/15 pb-2.5 mb-3">
         <nav class="inline-flex items-center bg-[#FAF3E0] p-1 rounded-lg border border-[#1D3557]/12 overflow-x-auto max-w-full" aria-label="主功能切換">
           <button id="mainTabApproval" onclick="switchMainTab('approval')" class="px-3.5 py-1.5 rounded-md text-xs md:text-sm font-bold bg-[#1D3557] text-white shadow-xs whitespace-nowrap transition flex items-center gap-1.5">
-            <span>年度核定案件</span>
+            <span>年度核定</span>
             <span id="navBadgeApproved" class="px-1.5 py-0.2 rounded-full text-[10px] bg-[#ED6D35] text-white font-mono">0</span>
           </button>
           <button id="mainTabProgress" onclick="switchMainTab('progress')" class="px-3.5 py-1.5 rounded-md text-xs md:text-sm font-bold text-[#1D3557]/75 hover:text-[#1D3557] whitespace-nowrap transition flex items-center gap-1.5">
-            <span>工程進度管考</span>
+            <span>進度管考</span>
             <span id="navBadgePureEng" class="px-1.5 py-0.2 rounded-full text-[10px] bg-[#1D3557]/12 text-[#1D3557] font-mono">0</span>
           </button>
           <button id="mainTabBudget" onclick="switchMainTab('budget')" class="px-3.5 py-1.5 rounded-md text-xs md:text-sm font-bold text-[#1D3557]/75 hover:text-[#1D3557] whitespace-nowrap transition flex items-center gap-1.5">
-            <span>案件經費登載</span>
+            <span>經費登載</span>
             <span id="navBadgeBudget" class="px-1.5 py-0.2 rounded-full text-[10px] bg-[#1D3557]/12 text-[#1D3557] font-mono">0</span>
           </button>
           <button id="mainTabEcology" onclick="switchMainTab('ecology')" class="px-3.5 py-1.5 rounded-md text-xs md:text-sm font-bold text-[#1D3557]/75 hover:text-[#1D3557] whitespace-nowrap transition flex items-center gap-1.5">
-            <span>生態檢核案件</span>
+            <span>生態檢核</span>
             <span id="navBadgeEcology" class="px-1.5 py-0.2 rounded-full text-[10px] bg-[#1D3557]/12 text-[#1D3557] font-mono">0</span>
           </button>
           <button id="mainTabHistory" onclick="switchMainTab('history')" class="px-3.5 py-1.5 rounded-md text-xs md:text-sm font-bold text-[#1D3557]/75 hover:text-[#1D3557] whitespace-nowrap transition">
-            歷年工程資料庫
+            歷年總庫
           </button>
         </nav>
 
@@ -257,8 +257,8 @@
               </select>
             </div>
             <div class="mobile-adv-filter hidden md:flex items-center gap-1 order-5 md:order-3">
-              <label id="lblTarget" class="font-bold text-[#1D3557] w-12 text-right shrink-0">分署別：</label>
-              <select id="selTarget" onchange="applyFilters()" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557] flex-1 md:flex-none md:w-[176px]"></select>
+              <label id="lblTarget" class="font-bold text-[#1D3557] w-12 md:w-10 text-right shrink-0">分署</label>
+              <select id="selTarget" onchange="applyFilters()" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557] flex-1 md:flex-none md:w-[156px]"></select>
             </div>
             <div class="flex items-center justify-between md:justify-end gap-2 order-3 md:order-4">
               <button type="button" id="btnToggleMobileFilters" onclick="toggleMobileFilters()" class="md:hidden text-xs border border-[#1D3557]/20 bg-white text-[#1D3557] font-bold px-2.5 py-1 rounded inline-flex items-center gap-1">
@@ -267,10 +267,10 @@
               <button onclick="applyFilters()" class="bg-[#ED6D35] hover:bg-[#D65A24] text-white font-bold px-3.5 py-1 rounded transition shrink-0">查詢</button>
             </div>
             <div class="mobile-adv-filter hidden md:flex items-center gap-1 order-6 md:order-5">
-              <label id="lblSubFilter" class="font-bold text-[#1D3557] w-12 text-right shrink-0">縣市別：</label>
+              <label id="lblSubFilter" class="font-bold text-[#1D3557] w-12 text-right shrink-0">縣市</label>
               <select id="selSubFilter" onchange="applyFilters()" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557] flex-1 md:flex-none md:w-[156px]"></select>
             </div>
-            <div class="mobile-adv-filter hidden md:flex items-center gap-1 relative order-7 md:order-6" id="categoryDropdownWrapper">
+            <div class="mobile-adv-filter hidden md:flex items-center gap-1 relative order-8 md:order-6" id="categoryDropdownWrapper">
               <label class="font-bold text-[#1D3557] w-12 md:w-10 text-right shrink-0">類別：</label>
               <button type="button" onclick="toggleCategoryDropdown(event)" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white hover:bg-[#FAF3E0] flex items-center justify-between gap-1.5 flex-1 md:flex-none md:w-[132px]">
                 <span id="lblCategorySummary" class="truncate text-[#1D3557]">全部類別 (8)</span>
@@ -284,9 +284,18 @@
                 <div id="categoryCheckboxes" class="max-h-60 overflow-y-auto space-y-0.5 pt-0.5"></div>
               </div>
             </div>
-            <div class="flex items-center gap-1 order-1 md:order-7 md:col-span-2">
+            <div class="mobile-adv-filter hidden md:flex items-center gap-1 order-7 md:order-7">
+              <label for="filterNature" class="font-bold text-[#1D3557] w-12 md:w-10 text-right shrink-0">性質</label>
+              <select id="filterNature" onchange="applyFilters()" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557] flex-1 md:flex-none md:w-[156px]">
+                <option value="ALL">全部性質</option>
+                <option value="河川">河川</option>
+                <option value="海岸">海岸</option>
+                <option value="區域排水">區域排水</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-1 order-1 md:order-8">
               <label class="font-bold text-[#1D3557] w-12 text-right shrink-0">關鍵字：</label>
-              <input id="txtKeyword" type="text" onkeyup="if(event.key==='Enter') applyFilters()" placeholder="名稱 / 水系 / 編號 / 地方關切" class="border border-[#1D3557]/20 rounded px-2 py-1.5 md:py-1 bg-white text-[#1D3557] flex-1 min-w-[176px]" />
+              <input id="txtKeyword" type="text" onkeyup="if(event.key==='Enter') applyFilters()" placeholder="名稱 / 水系 / 編號 / 地方關切" class="border border-[#1D3557]/20 rounded px-2 py-1.5 md:py-1 bg-white text-[#1D3557] flex-1 md:w-[180px] min-w-[160px]" />
             </div>
           </div>
         </div>
@@ -304,7 +313,7 @@
                 <span>僅顯示地方關切</span>
               </label>
               <button type="button" onclick="resetDetailColumnWidths()" class="hidden md:inline text-[#004E89] hover:text-[#ED6D35] underline underline-offset-2">重設欄寬</button>
-              <span class="text-[#1D3557]/55">單位:千元</span>
+              <span class="text-[#1D3557]/55">單位：千元</span>
             </div>
           </div>
           <div id="mobileDetailCards" class="md:hidden space-y-2.5"></div>
