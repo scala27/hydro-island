@@ -1,0 +1,74 @@
+### 1. 專案／任務核心目標
+
+將原單機版《河川海岸區排預算帳本系統（v5.125）》的經費登載與帳本管理工作流程，轉化為事件分錄（Event-Sourced Ledger）架構，整合建置於「治水雲庫 V2」（Google Apps Script ＋ Google Sheets ＋ GitHub Pages 前端）的「案件經費登載」頁籤。本功能涵蓋控管／非控管隔離、五費目動態疊加、預計增減通知多筆勾稽、空污費退回、完工與決算分離、逐年跨年度批次維護，以及無截斷紙本帳本雙軌輸出（A4 橫式列印／PDF 與 ExcelJS 下載）。
+
+### 2. 已定案的架構與規格
+
+#### 2.1 後端資料庫與雲端 API（`Code.gs`）
+
+* **非破壞性資料表擴充**：保留既有 `cases_approved`、`cases_progress`、`cases_budget`（相容保留）、`projects_master` 四張工作表不動，新增 4 張專責工作表並由 `ensureSheet()` 自動初始化：
+* **`budget_entries`（正式分錄主表，單位：元）**：`entry_id, case_uid, version_group_id, entry_type, stage_order, fund_year, year_project_code, doc_date, doc_no, work_fee, air_fee, other_fee, mgmt_fee, land_fee, total_fee, affects_latest, status, remark, updated_by, updated_at`。
+* **`budget_planned`（預計增減通知表，單位：元）**：`notice_id, case_uid, notice_date, doc_no, target_year, planned_stage, delta_work, delta_air, delta_other, delta_mgmt, delta_land, delta_total, after_work, after_air, after_other, after_mgmt, after_land, after_total, status, linked_version_group_id, remark, updated_by, updated_at`。
+* **`budget_cross_year`（逐年跨年度紀錄表）**：`cross_id, case_uid, from_year, to_year, cross_mode, relist_year, next_year_code, remark, updated_by, updated_at`。
+* **`budget_audit_log`（經費異動稽核表）**：`log_id, timestamp, operator, case_uid, action_type, summary_before, summary_after, remark`。
+
+
+* **查詢與寫入端點**：
+* `doGet(?type=lifecycle)` 同步回傳 `budgetEntries`、`budgetPlanned`、`budgetCrossYear`、`budgetAuditLogs`。
+* `doPost` 新增 8 個署端管理者專屬動作（皆受 `LockService.getScriptLock()` 與 `ADMIN_PASSCODE` 保護）：`v2_budget_save_planned`、`v2_budget_delete_planned`、`v2_budget_save_revision`、`v2_budget_add_air_refund`、`v2_budget_set_completion_date`、`v2_budget_save_settlement`、`v2_budget_void_version`、`v2_budget_batch_save_cross_year`。
+
+
+
+#### 2.2 前端模組化架構（`js/budget/` 7 模組 ＋ `index.html`）
+
+`index.html` 引入 `exceljs@4.4.0` CDN，並依相依順序載入以下 7 個模組（外部入口 `initV2BudgetData`、`renderBudgetView` 與 `v2_approval.js`、`v2_app.js` 零耦合銜接）：
+
+1. **`js/budget/budget_core.js`**：全域狀態、`v2BudgetDraft`（切換案件時強制重置）、`v2CrossYearState`、單一費目順序常數 `V2_FEE_KEYS`（**工作費 → 其他費 → 空污費 → 工管費 → 用地費(其他)**）、動態疊加引擎 `computeV2CaseLatestBudget()`、控管／非控管判斷、完整工程編號精準比對（`V2_FULL_CODE_REGEX`）與辦理情形判斷（`一般案件`／`尚未決標`／`暫緩辦理`／`解約`）。
+2. **`js/budget/budget_planned.js`**：頁籤 1「預計增減通知」— 方式 A（預計修正後總額）與方式 B（預計增減額）雙向互斥防呆、即時預覽列、新增／編輯／刪除與清單管理。
+3. **`js/budget/budget_revision.js`**：頁籤 2「正式變更／結算」— 階段選擇（原始登帳／第 1~6 次變更／結算）、`affects_latest` 控制、多筆待確認通知勾稽與合併額度上限檢核、多年度五費目動態表格、同階段覆蓋作廢防呆與原子寫入。
+4. **`js/budget/budget_settlement.js`**：頁籤 3「空污退回與決算」（空污費退回獨立負數列、完工日期獨立儲存、最終決算與差額試算）與頁籤 4「經費歷程與稽核」（依版本分組交錯底色、自動計算較前次整案增減、整批作廢版本並自動釋放勾稽通知、展開稽核紀錄）。
+5. **`js/budget/budget_crossyear.js`**：跨年度案件表批次維護 — 來源／跨到年度設定、控管性質／分署／工程性質篩選、三組色塊區分（淡藍續列、淡橘次年無經費、淡紫改列新案且改列年度須大於來源年度）、已決算自動鎖定、批次儲存與跨年度 Excel 匯出。
+6. **`js/budget/budget_ledger_export.js`**：紙本帳本雙軌輸出 — 方案 A（瀏覽器 A4 橫式列印／另存 PDF）與方案 B（ExcelJS `.xlsx` 下載）；每頁 4 案、每案 9 列、不同類型換頁、0 值留空、單筆取尾碼後 3 碼、多筆取完整編號，**超過 6 筆明細自動延續至下一區塊並標註「（續上案）」不截斷**。
+7. **`js/budget/budget_workbench.js`**：主外殼與調度器 — 頂部子模式切換、紙本帳本匯出範圍（目前篩選控管案／僅目前選取案件）、總覽單位切換（元／千元）、案件篩選器、左側清單、常駐深藍摘要條、各年度最新有效經費與跨年度整合表及四大頁籤調度。
+
+#### 2.3 核心業務與計算規則
+
+* **金額優先序**：同案同年度有效分錄（`status !== '作廢'` 且 `affects_latest === 1`）依 **`決算` > 最高 `stage_order` 正式變更／結算 > `原始登帳**` 疊加；`空污費退回` 獨立列為負數列於空污費與合計，不扣抵其他費。
+* **核定經費暫代**：控管案件尚無任何分錄時，於總覽與帳本暫以 `核定經費_千元 * 1000` 顯示合計一次並標註暫代，絕不寫入 `budget_entries`。
+* **完工與決算聯動**：更新完工日期不動經費與決算；儲存最終決算（允許 0 元決算）後，自動關閉 `budget_cross_year` 中 `from_year >= settlement_year` 的續列，保留決算前歷史跨接紀錄。
+
+### 3. 嚴格限制與開發紅線
+
+* **架構與版面保護**：在沒有使用者明確同意下，絕不可更動原本的設計架構、已完成版面、文字與既有功能（`cases_approved`、`cases_progress`、`projects_master` 與歷年查詢圖表模組須原樣保留）。
+* **完整程式碼交付**：每次更新任何檔案時，**務必提供完整可直接覆蓋的程式碼**，嚴禁使用省略註解或局部片段。
+* **視覺設計系統**：嚴格維持 Theme 4B 配色（普魯士藍 `#1D3557`、群青藍 `#004E89`、柿橘色 `#ED6D35`、暖米白 `#F7F5F0`／`#FAF3E0`）與無多餘裝飾圖示／emoji 的實用主義風格。
+* **單一費目順序與金額單位**：全站五費目順序統一由 `V2_FEE_KEYS` 驅動為 **「工作費 → 其他費 → 空污費 → 工管費 → 用地費(其他)」**；底層儲存與表單登打一律以「元」（整數）計算，總覽介面提供「元／千元」切換，避免四捨五入尾差。
+* **控管邊界**：非控管案件（維修改善、構造物、歲修、復建）嚴格隔離，僅顯示參考經費摘要，不建立正式五費目分錄，亦不納入正式紙本帳本輸出。
+
+### 4. 最新基準狀態（Current Baseline）
+
+* **已完成並實機測試通過**：Phase 1（資料表與唯讀疊加總覽）、Phase 2（預計增減通知與正式變更多通知勾稽）、Phase 3（空污退回、完工日期、最終決算、歷程作廢與跨年度批次維護）。
+* **已完成程式碼產出、待實機部署驗收**：
+* `index.html`（已納入 ExcelJS CDN 與 `js/budget/` 7 模組載入）。
+* `js/budget/` 內 7 個完整模組檔案：`budget_core.js`、`budget_planned.js`、`budget_revision.js`、`budget_settlement.js`、`budget_crossyear.js`、`budget_ledger_export.js`、`budget_workbench.js`（已同步套用「其他費」與「空污費」欄位互換，並完成 Phase 4 紙本帳本雙軌輸出）。
+* `Code.gs`（已包含全部 8 個經費寫入 API 與 4 張輔助表讀取邏輯，無須再改動）。
+
+
+* **清理項目**：部署新模組後可刪除舊的單體檔 `js/v2_budget.js`。
+* **開新對話注意事項**：啟動新對話時，請一併檢附您本機最新版的 `Code.gs`、`index.html` 與 `js/budget/` 內相關檔案作為基準。
+
+### 5. 待辦事項與下一步（Next Steps）
+
+1. **部署與驗收模組化重構**：建立 `js/budget/` 存入 7 個檔案、覆蓋 `index.html` 並移除舊 `js/v2_budget.js`，確認全頁 6 處費目順序皆已統一為「工作費 → 其他費 → 空污費 → 工管費 → 用地費(其他)」。
+2. **實機驗收 Phase 4 紙本帳本雙軌輸出**：分別測試「A4 列印 / PDF」（方案 A）與「下載帳本 Excel」（方案 B），核對每頁 4 案排版、0 值留空、跨類型換頁及超過 6 筆明細的「（續上案）」延續效果。
+3. **後續擴充項目（待驗收後確認）**：
+* 評估是否於正式變更／決算儲存後，自動將最新有效總經費回寫同步至 `projects_master` 歷年資料庫。
+* 評估是否將單案「各年度最新有效經費與跨年度整合表」升級為可直接行內編輯跨年度。
+* 推進下一主頁籤「工程進度管考（分署填報介面）」開發。
+
+
+
+---
+
+**新視窗啟動指令（請連同上方摘要與最新版完整檔案一起貼上）：**
+請先閱讀以上交接摘要與基準檔案，確認理解所有架構與開發紅線後，僅回覆「已載入基準，請指示下一步」，暫時不要產出程式碼或修改任何內容。
