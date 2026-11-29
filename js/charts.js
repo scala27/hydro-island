@@ -293,7 +293,7 @@ function renderCountyTrendChart() {
     return;
   }
 
-  const years = getAllYearsInRange();
+  const years = sortYearsAscending(getAllYearsInRange());
   const targetData = selectedCountyForChart === "全國性或未分配"
     ? deduplicatedRecords.filter(r => !STD_22_COUNTIES.includes(extractPrimaryCounty(r["縣市"])))
     : deduplicatedRecords.filter(r => extractPrimaryCounty(r["縣市"]) === selectedCountyForChart);
@@ -316,7 +316,9 @@ function renderCountyTrendChart() {
 }
 
 function renderNatureStructureChart(years, targetLbl) {
-  const xLabels = years.map(y => `${y}年`);
+  const sortedYears = sortYearsAscending(years);
+  const xLabels = sortedYears.map(y => `${y}年`);
+  const enableZoom = xLabels.length > 10;
   const knownKeys = ["河川", "區排", "土地調適", "環境營造", "整建", "維修改善"];
   const amtSeriesMap = {};
   const cntSeriesMap = {};
@@ -326,7 +328,7 @@ function renderNatureStructureChart(years, targetLbl) {
     cntSeriesMap[cfg.key] = [];
   });
 
-  years.forEach(y => {
+  sortedYears.forEach(y => {
     const yRows = deduplicatedRecords.filter(r => String(r["年度"]) === y);
     const yrAmt = {};
     const yrCnt = {};
@@ -372,7 +374,7 @@ function renderNatureStructureChart(years, targetLbl) {
   const subtextLine1 = `查詢範圍：${targetLbl}   ｜   區間總核定：${grandTotal.toFixed(2)} 億元   ｜   總案件數：${grandCnt.toLocaleString()} 筆`;
   const subtextLine2 = breakdownParts.length ? breakdownParts.join("  ｜  ") : "目前篩選範圍無資料";
 
-  const topSeriesKeyPerYear = years.map((_, yIdx) => {
+  const topSeriesKeyPerYear = sortedYears.map((_, yIdx) => {
     for (let i = activeConfigs.length - 1; i >= 0; i--) {
       const k = activeConfigs[i].key;
       if (amtSeriesMap[k][yIdx] > 0) return k;
@@ -442,13 +444,19 @@ function renderNatureStructureChart(years, targetLbl) {
       itemHeight: 10,
       textStyle: { fontSize: 12, fontWeight: "600", color: "#1D3557" }
     },
-    grid: { left: 74, right: 28, top: 114, bottom: 42 },
+    grid: { left: 74, right: 28, top: 114, bottom: enableZoom ? 76 : 42 },
     xAxis: {
       type: "category",
       data: xLabels,
       axisTick: { show: false },
       axisLine: { lineStyle: { color: "#94a3b8" } },
-      axisLabel: { fontWeight: "600", fontSize: 12, color: "#1D3557" }
+      axisLabel: {
+        interval: enableZoom ? "auto" : 0,
+        hideOverlap: enableZoom,
+        fontWeight: "600",
+        fontSize: xLabels.length > 14 ? 11 : 12,
+        color: "#1D3557"
+      }
     },
     yAxis: {
       type: "value",
@@ -460,12 +468,13 @@ function renderNatureStructureChart(years, targetLbl) {
       axisLabel: { color: "#64748b", fontSize: 11 },
       splitLine: { lineStyle: { type: "dashed", color: "#e2e8f0" } }
     },
+    dataZoom: enableZoom ? buildChartDataZoom(0) : [],
     series
   }, true);
 }
 
 function renderTrendChart() {
-  const years = getAllYearsInRange();
+  const years = sortYearsAscending(getAllYearsInRange());
   const targetLbl = document.getElementById("selTarget").value;
 
   if (trendChartMode === "nature") {
@@ -475,6 +484,7 @@ function renderTrendChart() {
 
   if (trendChartMode === "category") {
     const xLabels = years.map(y => `${y}年`);
+    const enableZoom = xLabels.length > 10;
     const engData = [];
     const landData = [];
     const subData = [];
@@ -540,13 +550,19 @@ function renderTrendChart() {
         itemHeight: 10,
         textStyle: { fontSize: 12, fontWeight: "600", color: "#1D3557" }
       },
-      grid: { left: 74, right: 28, top: 102, bottom: 44 },
+      grid: { left: 74, right: 28, top: 102, bottom: enableZoom ? 78 : 44 },
       xAxis: {
         type: "category",
         data: xLabels,
         axisTick: { show: false },
         axisLine: { lineStyle: { color: "#94a3b8" } },
-        axisLabel: { fontWeight: "600", fontSize: 12, color: "#1D3557" }
+        axisLabel: {
+          interval: enableZoom ? "auto" : 0,
+          hideOverlap: enableZoom,
+          fontWeight: "600",
+          fontSize: xLabels.length > 14 ? 11 : 12,
+          color: "#1D3557"
+        }
       },
       yAxis: {
         type: "value",
@@ -558,6 +574,7 @@ function renderTrendChart() {
         axisLabel: { color: "#64748b", fontSize: 11 },
         splitLine: { lineStyle: { type: "dashed", color: "#e2e8f0" } }
       },
+      dataZoom: enableZoom ? buildChartDataZoom(0) : [],
       series: [
         {
           name: "工程類",
@@ -630,7 +647,7 @@ function renderTrendChart() {
 
 function renderBranchComparisonChart() {
   if (selectedBranchForChart && selectedBranchForChart !== "【全部分署】") {
-    const years = getAllYearsInRange();
+    const years = sortYearsAscending(getAllYearsInRange());
     const targetData = deduplicatedRecords.filter(r => formatBranchDisplayName(r["分署"]) === selectedBranchForChart);
     const budgets = years.map(y => Number((targetData.filter(r => String(r["年度"]) === y).reduce((a, b) => a + b["核定經費_千元"], 0) / 100000).toFixed(2)));
     const counts = years.map(y => targetData.filter(r => String(r["年度"]) === y).length);
@@ -667,6 +684,67 @@ function renderBranchComparisonChart() {
   ), true);
 }
 
+function sortYearsAscending(yearList) {
+  return [...(yearList || [])].sort((a, b) => {
+    const na = Number(a);
+    const nb = Number(b);
+    if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+    return String(a).localeCompare(String(b));
+  });
+}
+
+function buildChartDataZoom(xAxisIndex) {
+  return [
+    {
+      type: "inside",
+      xAxisIndex,
+      start: 0,
+      end: 100,
+      zoomOnMouseWheel: true,
+      moveOnMouseMove: true,
+      moveOnMouseWheel: false
+    },
+    {
+      type: "slider",
+      xAxisIndex,
+      start: 0,
+      end: 100,
+      height: 22,
+      bottom: 10,
+      borderColor: "#cbd5e1",
+      backgroundColor: "#FAF3E0",
+      fillerColor: "rgba(29, 53, 87, 0.16)",
+      handleStyle: {
+        color: "#ED6D35",
+        borderColor: "#1D3557",
+        borderWidth: 1
+      },
+      moveHandleStyle: {
+        color: "#1D3557"
+      },
+      emphasis: {
+        handleStyle: {
+          color: "#ED6D35",
+          borderColor: "#1D3557"
+        }
+      },
+      dataBackground: {
+        lineStyle: { color: "#004E89", opacity: 0.45 },
+        areaStyle: { color: "#1D3557", opacity: 0.1 }
+      },
+      selectedDataBackground: {
+        lineStyle: { color: "#ED6D35" },
+        areaStyle: { color: "#ED6D35", opacity: 0.18 }
+      },
+      textStyle: {
+        color: "#1D3557",
+        fontSize: 11,
+        fontWeight: "600"
+      }
+    }
+  ];
+}
+
 function toVerticalChineseLabel(text) {
   const clean = text === "全國性或未分配" ? "未分配" : String(text || "");
   return clean.split("").join("\n");
@@ -678,6 +756,7 @@ function buildDualLayerOption(mainTitle, subTitle, xLabels, budgets, counts, lin
   const avgB = nonZeroBudgets.length ? totalB / nonZeroBudgets.length : 0;
   const maxB = Math.max(...budgets, 0);
   const isDense = xLabels.length > 14;
+  const enableZoom = !verticalX && xLabels.length > 10;
 
   const barBlueGrad = new echarts.graphic.LinearGradient(0, 0, 0, 1, [
     { offset: 0, color: "#004E89" },
@@ -707,10 +786,15 @@ function buildDualLayerOption(mainTitle, subTitle, xLabels, budgets, counts, lin
       textStyle: { color: "#f8fafc", fontSize: 12 }
     },
     axisPointer: { link: [{ xAxisIndex: "all" }] },
-    grid: [
-      { left: 74, right: 24, top: 84, height: "41%" },
-      { left: 74, right: 24, top: "61%", height: "20%" }
-    ],
+    grid: enableZoom
+      ? [
+          { left: 74, right: 24, top: 84, height: "38%" },
+          { left: 74, right: 24, top: "59%", height: "19%" }
+        ]
+      : [
+          { left: 74, right: 24, top: 84, height: "41%" },
+          { left: 74, right: 24, top: "61%", height: "20%" }
+        ],
     xAxis: [
       { type: "category", data: xLabels, gridIndex: 0, axisTick: { show: false }, axisLine: { lineStyle: { color: "#cbd5e1" } }, axisLabel: { show: false } },
       {
@@ -720,7 +804,8 @@ function buildDualLayerOption(mainTitle, subTitle, xLabels, budgets, counts, lin
         axisTick: { show: false },
         axisLine: { lineStyle: { color: "#94a3b8" } },
         axisLabel: {
-          interval: 0,
+          interval: enableZoom ? "auto" : 0,
+          hideOverlap: enableZoom,
           rotate: 0,
           margin: 8,
           lineHeight: 13,
@@ -756,6 +841,7 @@ function buildDualLayerOption(mainTitle, subTitle, xLabels, budgets, counts, lin
         splitLine: { lineStyle: { type: "dashed", color: "#f1f5f9" } }
       }
     ],
+    dataZoom: enableZoom ? buildChartDataZoom([0, 1]) : [],
     series: [
       {
         name: "核定經費 (億元)",

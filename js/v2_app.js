@@ -208,14 +208,15 @@ async function loadAllData(forceNotify) {
 }
 
 function populateDropdownOptions() {
-  const years = Array.from(new Set(allRecords.map(r => String(r["年度"])).filter(Boolean))).sort();
-  const yearList = years.length ? years : ["110", "111", "112", "113", "114", "115"];
+  const years = Array.from(new Set(allRecords.map(r => String(r["年度"]).trim()).filter(Boolean)))
+    .sort((a, b) => Number(b) - Number(a));
+  const yearList = years.length ? years : ["115", "114", "113", "112", "111", "110"];
   const selStart = $("selYearStart");
   const selEnd = $("selYearEnd");
   if (!selStart || !selEnd) return;
   selStart.innerHTML = yearList.map(y => `<option value="${y}">${y}</option>`).join("");
   selEnd.innerHTML = yearList.map(y => `<option value="${y}">${y}</option>`).join("");
-  const latest = yearList[yearList.length - 1];
+  const latest = yearList[0];
   selStart.value = latest;
   selEnd.value = latest;
   onDimensionChange();
@@ -395,6 +396,7 @@ function sortDetailTable(field) {
   const asc = detailSortAsc[field];
   filteredRecords.sort((a, b) => {
     if (typeof a[field] === "number") return asc ? a[field] - b[field] : b[field] - a[field];
+    if (field === "年度") return asc ? (Number(a[field]) || 0) - (Number(b[field]) || 0) : (Number(b[field]) || 0) - (Number(a[field]) || 0);
     if (field === "分署") return asc ? ((CHINESE_NUM_ORDER[a[field]] || 99) - (CHINESE_NUM_ORDER[b[field]] || 99)) : ((CHINESE_NUM_ORDER[b[field]] || 99) - (CHINESE_NUM_ORDER[a[field]] || 99));
     return asc ? String(a[field] || "").localeCompare(String(b[field] || "")) : String(b[field] || "").localeCompare(String(a[field] || ""));
   });

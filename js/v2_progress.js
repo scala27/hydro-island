@@ -27,6 +27,7 @@ function isProgressHeadquartersAdmin() {
 }
 
 function canEditSingleProgressCase(c) {
+  if (String(c.lifecycle_stage || "").trim() !== "執行管考中") return false;
   if (isProgressHeadquartersAdmin()) return true;
   if (v2AuthState.role === "branch" && v2AuthState.branch) {
     return v2NormBranch(c["分署"]) === v2NormBranch(v2AuthState.branch);
@@ -82,6 +83,7 @@ function getProgressFilters() {
     ? v2NormBranch(v2AuthState.branch)
     : "ALL";
   return {
+    scope: document.getElementById("selProgScope")?.value || "ACTIVE",
     year: document.getElementById("selProgYear")?.value || "ALL",
     branch: document.getElementById("selProgBranch")?.value || defaultBranch,
     stage: document.getElementById("selProgStage")?.value || "ALL",
@@ -92,10 +94,38 @@ function getProgressFilters() {
 
 function getAllPureEngActiveCases() {
   return (v2ActiveCases || []).filter(c =>
-    c.lifecycle_stage !== "撤案" &&
-    c.lifecycle_stage !== "已結案入庫" &&
+    String(c.lifecycle_stage || "").trim() === "執行管考中" &&
     v2IsPureEngineering(c)
   );
+}
+
+function getAllPureEngClosedCases() {
+  return (v2ActiveCases || []).filter(c => {
+    const st = String(c.lifecycle_stage || "").trim();
+    return (st === "已結案" || st === "已結案入庫") && v2IsPureEngineering(c);
+  });
+}
+
+function getProgressYearsForScope(scope) {
+  const src = scope === "CLOSED" ? getAllPureEngClosedCases() : getAllPureEngActiveCases();
+  return Array.from(new Set(src.map(c => String(c["核定年度"])).filter(Boolean)))
+    .sort((a, b) => Number(b) - Number(a));
+}
+
+function syncProgressYearOptions() {
+  const yearSel = document.getElementById("selProgYear");
+  if (!yearSel) return;
+  const scope = document.getElementById("selProgScope")?.value || "ACTIVE";
+  const prevYear = yearSel.value || "ALL";
+  const years = getProgressYearsForScope(scope);
+  yearSel.innerHTML = `<option value="ALL">全部年度</option>` +
+    years.map(y => `<option value="${y}">${y} 年</option>`).join("");
+  yearSel.value = (prevYear === "ALL" || years.includes(prevYear)) ? prevYear : "ALL";
+}
+
+function onProgressScopeChange() {
+  syncProgressYearOptions();
+  renderProgressTableBody();
 }
 
 function renderProgressView() {
@@ -196,7 +226,8 @@ function renderProgressView() {
     `;
   }
 
-  const years = Array.from(new Set(allEng.map(c => String(c["核定年度"])).filter(Boolean))).sort().reverse();
+  const closedEng = getAllPureEngClosedCases();
+  const years = getProgressYearsForScope(prev.scope);
   const branchSelectDisabled = isBranchUser ? "disabled" : "";
   const effectiveBranchVal = isBranchUser ? myBranchKey : prev.branch;
 
@@ -228,6 +259,10 @@ function renderProgressView() {
 
     <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs">
       <div class="flex flex-wrap items-center gap-2">
+        <select id="selProgScope" onchange="onProgressScopeChange()" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557] font-bold">
+          <option value="ACTIVE">執行管考中（預設）</option>
+          <option value="CLOSED">已結案歷史工程（${closedEng.length.toLocaleString()}）</option>
+        </select>
         <select id="selProgYear" onchange="renderProgressTableBody()" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557]">
           <option value="ALL">全部年度</option>
           ${years.map(y => `<option value="${y}">${y} 年</option>`).join("")}
@@ -283,6 +318,7 @@ function renderProgressView() {
     </div>
   `;
 
+  if (document.getElementById("selProgScope")) document.getElementById("selProgScope").value = prev.scope;
   if (document.getElementById("selProgYear") && (prev.year === "ALL" || years.includes(prev.year))) {
     document.getElementById("selProgYear").value = prev.year;
   }
@@ -295,16 +331,22 @@ function renderProgressView() {
 }
 
 function quickFilterProgressAlert(alertMode) {
+  const scopeSel = document.getElementById("selProgScope");
+  if (scopeSel && scopeSel.value !== "ACTIVE") {
+    scopeSel.value = "ACTIVE";
+    syncProgressYearOptions();
+  }
   const sel = document.getElementById("selProgAlert");
   if (sel) { sel.value = alertMode; renderProgressTableBody(); }
 }
 
 function getFilteredProgressRows() {
-  const { year, branch, stage, alert, kw } = getProgressFilters();
+  const { scope, year, branch, stage, alert, kw } = getProgressFilters();
   const todayStr = getTodayIsoDateStr();
   const curMonth = v2CurrentMonth || `${new Date().getFullYear() - 1911}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
+  const sourceRows = scope === "CLOSED" ? getAllPureEngClosedCases() : getAllPureEngActiveCases();
 
-  return getAllPureEngActiveCases().filter(c => {
+  return sourceRows.filter(c => {
     if (year !== "ALL" && String(c["核定年度"]) !== year) return false;
     if (branch !== "ALL" && v2NormBranch(c["分署"]) !== branch) return false;
     const derivedSt = deriveClientProgressStage(c);
@@ -360,7 +402,8 @@ function renderProgressTableBody() {
     const isLag = diffP < 0 && derivedSt !== "已完工";
     const diffCls = isLag ? "text-rose-600 font-bold" : (diffP > 0 ? "text-emerald-700 font-bold" : "text-[#1D3557]/75");
     const diffPrefix = diffP > 0 ? "+" : "";
-    const issues = checkCasePendingIssues(c, todayStr, curMonth);
+    const isClosedCase = String(c.lifecycle_stage || "").trim() !== "執行管考中";
+    const issues = isClosedCase ? [] : checkCasePendingIssues(c, todayStr, curMonth);
     const isUpdatedThisMonth = String(c["最後更新月份"] || "").trim() === curMonth;
     const canEdit = canEditSingleProgressCase(c);
     const pccId = String(c["pcc_tender_id"] || "").trim();
@@ -386,11 +429,14 @@ function renderProgressTableBody() {
         <td class="px-2 py-2 text-right font-mono font-bold text-[#1D3557] whitespace-nowrap">${actP.toFixed(2)}%</td>
         <td class="px-2 py-2 text-right font-mono whitespace-nowrap ${diffCls}">${diffPrefix}${diffP.toFixed(2)}%</td>
         <td class="px-2 py-2 text-center whitespace-nowrap">
-          ${isUpdatedThisMonth
-            ? `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">本月已更</span>`
-            : `<span class="inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">待更新</span>`
+          ${isClosedCase
+            ? `<span class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-300 text-[10px] font-bold">${escapeHtmlAttr(String(c.lifecycle_stage || "已結案").trim())}</span>`
+            : `${isUpdatedThisMonth
+                ? `<span class="inline-block px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">本月已更</span>`
+                : `<span class="inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">待更新</span>`
+              }
+              ${issues.length ? `<div class="text-[10px] text-rose-600 mt-0.5" title="${escapeHtmlAttr(issues.join("、"))}">${escapeHtmlAttr(issues[0])}${issues.length > 1 ? `(+${issues.length - 1})` : ""}</div>` : ""}`
           }
-          ${issues.length ? `<div class="text-[10px] text-rose-600 mt-0.5" title="${escapeHtmlAttr(issues.join("、"))}">${escapeHtmlAttr(issues[0])}${issues.length > 1 ? `(+${issues.length - 1})` : ""}</div>` : ""}
         </td>
         <td class="px-2 py-2 text-center whitespace-nowrap">
           <button type="button" onclick="openProgressEditModal('${c.case_uid}')" class="px-2.5 py-1 rounded ${canEdit ? "bg-[#FAF3E0] hover:bg-[#ED6D35] text-[#1D3557] hover:text-white border-[#1D3557]/20" : "bg-white text-[#004E89] border-[#004E89]/25"} border font-bold text-[11px] transition">
@@ -404,7 +450,8 @@ function renderProgressTableBody() {
 
 function openProgressEditModal(uid) {
   ensureV2ProgressModals();
-  const c = getAllPureEngActiveCases().find(x => x.case_uid === uid);
+  const c = getAllPureEngActiveCases().find(x => x.case_uid === uid)
+    || getAllPureEngClosedCases().find(x => x.case_uid === uid);
   if (!c) return;
 
   const canEdit = canEditSingleProgressCase(c);
