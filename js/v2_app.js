@@ -25,8 +25,10 @@ window.addEventListener("DOMContentLoaded", () => {
   if (typeof initCharts === "function") initCharts();
 
   document.addEventListener("click", (e) => {
-    if ($("topMenuContainer") && !$("topMenuContainer").contains(e.target)) closeTopMenu();
-    if ($("categoryDropdownWrapper") && !$("categoryDropdownWrapper").contains(e.target)) {
+    const topMenuContainer = $("topMenuContainer");
+    if (topMenuContainer && !topMenuContainer.contains(e.target)) closeTopMenu();
+    const categoryWrapper = $("categoryDropdownWrapper");
+    if (categoryWrapper && !categoryWrapper.contains(e.target)) {
       $("categoryDropdownPanel")?.classList.add("hidden");
     }
   });
@@ -89,8 +91,10 @@ function switchMainTab(tab) {
 
   if (tab !== "history") {
     $("kpiSection")?.classList.add("hidden");
-    if ($("menuToggleKpiLabel")) $("menuToggleKpiLabel").textContent = "顯示統計卡片";
+    syncHistoryKpiToggleState(false);
   } else {
+    const sec = $("kpiSection");
+    syncHistoryKpiToggleState(Boolean(sec && !sec.classList.contains("hidden")));
     setTimeout(() => { if (typeof renderActiveCharts === "function") renderActiveCharts(); }, 30);
   }
 }
@@ -114,15 +118,33 @@ function switchHistorySubTab(sub) {
   setTimeout(() => { if (typeof renderActiveCharts === "function") renderActiveCharts(); }, 30);
 }
 
-function toggleTopMenu(e) { if (e) e.stopPropagation(); $("topMenuDropdown")?.classList.toggle("hidden"); }
-function closeTopMenu() { $("topMenuDropdown")?.classList.add("hidden"); }
+function toggleTopMenu(e) {
+  if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+  $("topMenuDropdown")?.classList.toggle("hidden");
+}
+function closeTopMenu() {
+  $("topMenuDropdown")?.classList.add("hidden");
+}
+
+function syncHistoryKpiToggleState(isOpen) {
+  const lbl = $("menuToggleKpiLabel");
+  if (lbl) lbl.textContent = isOpen ? "隱藏統計卡片" : "顯示統計卡片";
+  const btn = $("btnHistoryToggleKpi");
+  if (btn) {
+    btn.classList.toggle("bg-[#004E89]", isOpen);
+    btn.classList.toggle("text-white", isOpen);
+    btn.classList.toggle("bg-white", !isOpen);
+    btn.classList.toggle("text-[#1D3557]", !isOpen);
+    btn.setAttribute("aria-pressed", isOpen ? "true" : "false");
+  }
+}
 
 function toggleKpiSection() {
   if (currentMainTab !== "history") switchMainTab("history");
   const sec = $("kpiSection");
   if (!sec) return;
   const isHidden = sec.classList.toggle("hidden");
-  if ($("menuToggleKpiLabel")) $("menuToggleKpiLabel").textContent = isHidden ? "顯示統計卡片" : "隱藏統計卡片";
+  syncHistoryKpiToggleState(!isHidden);
   if (typeof renderActiveCharts === "function") setTimeout(() => renderActiveCharts(), 30);
 }
 
@@ -281,19 +303,11 @@ function applyFilters() {
     if (yr < sY || yr > eY) return false;
     if (!selectedCats.includes(r["類別"])) return false;
     if (natureFilter !== "ALL") {
-      const rawNature = normalizeText(`${r["附表"] || ""} ${r["性質"] || ""}`);
+      const rawNature = normalizeText(r["附表"] || r["性質"] || "");
       const natureText = typeof formatAppendixToNature === "function"
         ? formatAppendixToNature(r["附表"] || r["性質"] || "")
         : rawNature;
-      if (natureFilter === "河川") {
-        if (!(natureText === "河川" || rawNature.includes("河川"))) return false;
-      } else if (natureFilter === "海岸") {
-        if (!(rawNature.includes("海岸") || natureText === "海岸" || natureText === "土地調適")) return false;
-      } else if (natureFilter === "區域排水") {
-        if (!(natureText === "區排" || natureText === "區域排水" || rawNature.includes("區排") || rawNature.includes("區域排水"))) return false;
-      } else if (natureText !== natureFilter && !rawNature.includes(natureFilter)) {
-        return false;
-      }
+      if (natureText !== natureFilter) return false;
     }
     if (onlyConcern && !r["地方關切"]) return false;
     if (dim === "branch") {
@@ -387,7 +401,9 @@ function renderDetailTable() {
   if (!tbody) return;
   tbody.innerHTML = displayRows.map((r, idx) => {
     const bg = idx % 2 === 0 ? "bg-[#F7F5F0]/75" : "bg-white";
-    const natureText = typeof formatAppendixToNature === "function" ? formatAppendixToNature(r["附表"]) : r["附表"];
+    const natureText = typeof formatAppendixToNature === "function"
+      ? formatAppendixToNature(r["附表"] || r["性質"] || "")
+      : (r["附表"] || r["性質"] || "");
     const rawWater = normalizeText(r["水系"]);
     const rawStream = normalizeText(r["溪別"]);
     const displayWater = (rawWater && rawWater !== "-") ? rawWater : ((rawStream && rawStream !== "-") ? rawStream : "-");

@@ -22,6 +22,71 @@ let branchSession = { branch: "", passcode: "" };
 
 const V2_BRANCH_KEYS = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "水規分署"];
 const V2_PURE_ENG_CATEGORIES = ["工程", "維修改善工程"];
+const V2_APPROVAL_CATEGORY_SORT_ORDER = {
+  "工程": 1,
+  "用地取得": 2,
+  "用地先期作業": 3,
+  "用地先期": 3,
+  "委託設計/監造": 4,
+  "橋梁改建/補助": 5,
+  "逕流分擔/補助": 6,
+  "補助案件": 7,
+  "維修改善工程": 8
+};
+const V2_APPROVAL_FALLBACK_CATEGORIES = ["工程", "維修改善工程", "委託設計/監造", "用地取得", "用地先期作業", "橋梁改建/補助", "補助案件", "逕流分擔/補助"];
+const V2_APPROVAL_FALLBACK_NATURES = ["河川", "區排", "調適", "環境", "整建", "維修"];
+const V2_APPROVAL_FALLBACK_COLUMNS = [
+  { key: "year_phase", label: "年度／階段", visible: true, locked: false },
+  { key: "nature_cat", label: "性質／類別", visible: true, locked: false },
+  { key: "branch", label: "分署別", visible: true, locked: false },
+  { key: "name_loc", label: "案件名稱／縣市.溪別", visible: true, locked: true },
+  { key: "approved_budget", label: "核定經費", visible: true, locked: false },
+  { key: "usable_budget", label: "可支用經費", visible: true, locked: false },
+  { key: "eng_code", label: "工程編號", visible: true, locked: false },
+  { key: "exec_status", label: "執行狀態", visible: true, locked: false },
+  { key: "concern", label: "地方關切", visible: true, locked: false },
+  { key: "action", label: "操作", visible: true, locked: false, adminOnly: true }
+];
+let v2AppPureEngOnly = false;
+let v2AppShowKpiCards = false;
+
+function v2GetCategoriesList() {
+  return (typeof CATEGORIES_LIST !== "undefined" && Array.isArray(CATEGORIES_LIST) && CATEGORIES_LIST.length)
+    ? CATEGORIES_LIST
+    : V2_APPROVAL_FALLBACK_CATEGORIES;
+}
+
+function v2GetCurrentNaturesList() {
+  return (typeof V2_NATURE_LIST_CURRENT !== "undefined" && Array.isArray(V2_NATURE_LIST_CURRENT) && V2_NATURE_LIST_CURRENT.length)
+    ? V2_NATURE_LIST_CURRENT
+    : V2_APPROVAL_FALLBACK_NATURES;
+}
+
+function v2NormNature(raw) {
+  if (typeof formatAppendixToNature === "function") return formatAppendixToNature(raw);
+  return String(raw || "").trim();
+}
+
+function v2NormCat(raw) {
+  if (typeof normalizeCategoryName === "function") return normalizeCategoryName(raw);
+  return String(raw || "").trim() || "工程";
+}
+
+function v2MatchNatureFilter(rawNature, selectedNature) {
+  if (!selectedNature || selectedNature === "ALL") return true;
+  const normVal = typeof formatAppendixToNature === "function"
+    ? formatAppendixToNature(rawNature)
+    : String(rawNature || "").trim();
+  return normVal === selectedNature;
+}
+
+function getApprovalVisibleColumns(isAdmin) {
+  if (window.V2ApprovalColumns && typeof window.V2ApprovalColumns.getVisibleColumns === "function") {
+    const cols = window.V2ApprovalColumns.getVisibleColumns(isAdmin);
+    if (Array.isArray(cols) && cols.length) return cols;
+  }
+  return V2_APPROVAL_FALLBACK_COLUMNS.filter(col => col.visible && (isAdmin || !col.adminOnly));
+}
 
 // ========== 四軌權限判斷輔助函式 ==========
 function canEditApproval() {
@@ -299,13 +364,13 @@ function syncV2AuthUI() {
   const badge = document.getElementById("v2AuthStatusBadge");
   if (badge) {
     if (v2AuthState.role === "admin") {
-      badge.innerHTML = `<span class="px-2 py-0.5 rounded bg-[#ED6D35]/15 text-[#ED6D35]">系統管理</span>`;
+      badge.innerHTML = `<span class="px-2 py-0.5 rounded bg-[#ED6D35] text-white">系統管理</span>`;
     } else if (v2AuthState.role === "budget") {
-      badge.innerHTML = `<span class="px-2 py-0.5 rounded bg-[#004E89]/15 text-[#004E89]">經費登載（專責編輯）</span>`;
+      badge.innerHTML = `<span class="px-2 py-0.5 rounded bg-[#004E89] text-white border border-white/25">經費登載</span>`;
     } else if (v2AuthState.role === "progress") {
-      badge.innerHTML = `<span class="px-2 py-0.5 rounded bg-[#004E89]/15 text-[#004E89]">工程管考（全署管考）</span>`;
+      badge.innerHTML = `<span class="px-2 py-0.5 rounded bg-[#004E89] text-white border border-white/25">工程管考</span>`;
     } else if (v2AuthState.role === "branch") {
-      badge.innerHTML = `<span class="px-2 py-0.5 rounded bg-[#1D3557]/15 text-[#1D3557]">${escapeHtmlAttr(v2AuthState.label)}（進度填報）</span>`;
+      badge.innerHTML = `<span class="px-2 py-0.5 rounded bg-[#FAF3E0] text-[#1D3557]">${escapeHtmlAttr(v2AuthState.label)}</span>`;
     } else {
       badge.textContent = "檢視模式";
     }
@@ -411,7 +476,7 @@ async function loadV2LifecycleData(forceNotify) {
     if (typeof renderEcologicalView === "function" && currentMainTab === "ecology") {
       renderEcologicalView();
     }
-    if (forceNotify) alert(`資料已更新（共 ${v2ActiveCases.length} 筆）`);
+    if (forceNotify) alert(`資料已更新（共 ${v2ActiveCases.length} 件）`);
   } catch (err) {
     if (container) container.innerHTML = `<div class="py-8 text-center text-xs text-rose-600">載入失敗：${escapeHtmlAttr(err.message)}</div>`;
   }
@@ -420,40 +485,112 @@ async function loadV2LifecycleData(forceNotify) {
 function getApprovalFilters() {
   const latestYr = getLatestApprovedYear();
   return {
-    stage: document.getElementById("selAppStage")?.value || "ACTIVE",
-    year: document.getElementById("selAppYear")?.value || latestYr,
+    year: latestYr,
+    includeCancelled: Boolean(document.getElementById("chkAppIncludeCancelled")?.checked),
+    nature: document.getElementById("selAppNature")?.value || "ALL",
+    category: document.getElementById("selAppCategory")?.value || "ALL",
     phase: document.getElementById("selAppPhase")?.value || "ALL",
     branch: document.getElementById("selAppBranch")?.value || "ALL",
     execStatus: document.getElementById("selAppExecStatus")?.value || "ALL",
+    pureEngOnly: Boolean(v2AppPureEngOnly),
     kw: normalizeText(document.getElementById("txtAppKeyword")?.value || "").toLowerCase()
   };
 }
 
-function updateApprovalSummaryCards(selectedYear) {
-  const baseList = v2ActiveCases.filter(c => {
-    if (c.lifecycle_stage === "撤案" || c.lifecycle_stage === "已結案入庫") return false;
-    if (selectedYear !== "ALL" && String(c["核定年度"]) !== selectedYear) return false;
-    return true;
-  });
-  const pureEngList = baseList.filter(v2IsPureEngineering);
-  const otherList = baseList.filter(c => !v2IsPureEngineering(c));
-  const totalBudgetYi = baseList.reduce((acc, c) => acc + (parseFloat(c["核定經費_千元"]) || 0), 0) / 100000;
-  const yrPrefix = selectedYear === "ALL" ? "全年度" : `${selectedYear} 年度`;
+function toggleApprovalCategoryFilter(cat) {
+  const sel = document.getElementById("selAppCategory");
+  if (!sel) return;
+  if (sel.value === cat) {
+    sel.value = "ALL";
+  } else {
+    sel.value = cat;
+    v2AppPureEngOnly = false;
+  }
+  renderApprovalTableBody();
+}
 
-  if (document.getElementById("lblAppCardTotalTitle")) {
-    document.getElementById("lblAppCardTotalTitle").textContent = `${yrPrefix}核定案件`;
+function onApprovalCategorySelectChange() {
+  const sel = document.getElementById("selAppCategory");
+  if (sel && sel.value !== "ALL") {
+    v2AppPureEngOnly = false;
   }
-  if (document.getElementById("valAppCardTotalCnt")) {
-    document.getElementById("valAppCardTotalCnt").textContent = `${baseList.length.toLocaleString()} 筆`;
+  renderApprovalTableBody();
+}
+
+function toggleApprovalPureEngFilter() {
+  v2AppPureEngOnly = !v2AppPureEngOnly;
+  if (v2AppPureEngOnly) {
+    const sel = document.getElementById("selAppCategory");
+    if (sel) sel.value = "ALL";
   }
-  if (document.getElementById("valAppCardPureCnt")) {
-    document.getElementById("valAppCardPureCnt").textContent = `${pureEngList.length.toLocaleString()} 筆`;
+  renderApprovalTableBody();
+}
+
+function toggleApprovalKpiCards(checked) {
+  v2AppShowKpiCards = Boolean(checked);
+  const kpiWrap = document.getElementById("approvalKpiWrap");
+  if (kpiWrap) kpiWrap.classList.toggle("hidden", !v2AppShowKpiCards);
+}
+
+function openApprovalColumnConfig() {
+  if (window.V2ApprovalColumns && typeof window.V2ApprovalColumns.openPanel === "function") {
+    window.V2ApprovalColumns.openPanel(() => renderApprovalTableBody());
   }
-  if (document.getElementById("valAppCardOtherCnt")) {
-    document.getElementById("valAppCardOtherCnt").textContent = `${otherList.length.toLocaleString()} 筆`;
+}
+
+function updateApprovalSummaryCards(selectedYear) {
+  const targetYr = (selectedYear && selectedYear !== "ALL") ? String(selectedYear) : getLatestApprovedYear();
+  const baseList = (v2ActiveCases || []).filter(c =>
+    c.lifecycle_stage !== "撤案" &&
+    c.lifecycle_stage !== "已結案入庫" &&
+    String(c["核定年度"] || "").trim() === targetYr
+  );
+  const pureEngList = baseList.filter(v2IsPureEngineering);
+  const totalBudgetYi = baseList.reduce((acc, c) => acc + (parseFloat(c["核定經費_千元"]) || 0), 0) / 100000;
+
+  const titleEl = document.getElementById("lblAppCardTotalTitle");
+  if (titleEl) titleEl.textContent = `${targetYr} 年度核定總覽`;
+
+  const totalCntEl = document.getElementById("valAppCardTotalCnt");
+  if (totalCntEl) totalCntEl.textContent = `${baseList.length.toLocaleString()} 件`;
+
+  const totalBudgetEl = document.getElementById("valAppCardTotalBudget");
+  if (totalBudgetEl) totalBudgetEl.textContent = `${totalBudgetYi.toFixed(2)} 億元`;
+
+  const pureCntEl = document.getElementById("valAppCardPureCnt");
+  if (pureCntEl) pureCntEl.textContent = `${pureEngList.length.toLocaleString()} 件`;
+
+  const pureCard = document.getElementById("cardAppPureEng");
+  if (pureCard) {
+    pureCard.classList.toggle("is-active", Boolean(v2AppPureEngOnly));
+    pureCard.setAttribute("aria-pressed", v2AppPureEngOnly ? "true" : "false");
   }
-  if (document.getElementById("valAppCardTotalBudget")) {
-    document.getElementById("valAppCardTotalBudget").textContent = `${totalBudgetYi.toFixed(2)} 億元`;
+
+  const catGrid = document.getElementById("appCatGrid");
+  if (catGrid) {
+    const catList = v2GetCategoriesList();
+    const catStats = {};
+    catList.forEach(cat => { catStats[cat] = { count: 0, budgetThousand: 0 }; });
+    baseList.forEach(c => {
+      const cat = v2NormCat(c["類別"]);
+      if (!catStats[cat]) catStats[cat] = { count: 0, budgetThousand: 0 };
+      catStats[cat].count += 1;
+      catStats[cat].budgetThousand += (parseFloat(c["核定經費_千元"]) || 0);
+    });
+
+    const activeCat = document.getElementById("selAppCategory")?.value || "ALL";
+    catGrid.innerHTML = catList.map(cat => {
+      const st = catStats[cat] || { count: 0, budgetThousand: 0 };
+      const yi = st.budgetThousand / 100000;
+      const isActive = activeCat === cat;
+      return `
+        <button type="button" data-cat="${escapeHtmlAttr(cat)}" onclick="toggleApprovalCategoryFilter('${escapeHtmlAttr(cat)}')"
+          class="approval-cat-cell text-left ${isActive ? "is-active" : ""}" aria-pressed="${isActive ? "true" : "false"}">
+          <div class="text-[11px] font-bold text-[#1D3557] truncate" title="${escapeHtmlAttr(cat)}">${escapeHtmlAttr(cat)}</div>
+          <div class="text-[11px] text-[#1D3557]/75 tabular-nums mt-0.5"><span class="font-bold text-[#004E89]">${st.count.toLocaleString()} 件</span> / ${yi.toFixed(2)} 億</div>
+        </button>
+      `;
+    }).join("");
   }
 }
 
@@ -463,44 +600,54 @@ function renderApprovalView() {
 
   const latestYr = getLatestApprovedYear();
   const prev = getApprovalFilters();
+  const prevRawKw = document.getElementById("txtAppKeyword")?.value || "";
   const isAdmin = canEditApproval();
-  const years = Array.from(new Set(v2ActiveCases.map(c => String(c["核定年度"])).filter(Boolean)))
-    .sort((a, b) => (parseInt(b, 10) || 0) - (parseInt(a, 10) || 0));
-
-  const targetYear = (prev.year === "ALL" || years.includes(prev.year)) ? prev.year : latestYr;
+  const catList = v2GetCategoriesList();
+  const natureList = v2GetCurrentNaturesList();
 
   container.innerHTML = `
-    <!-- 摘要卡（隨所選年度即時連動，預設顯示最新核定年度） -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-2.5 text-xs">
-      <div class="bg-[#ED6D35] text-white rounded-md px-3 py-2 shadow-xs">
-        <div id="lblAppCardTotalTitle" class="text-[11px] text-white/90">${targetYear === "ALL" ? "全年度" : targetYear + " 年度"}核定案件</div>
-        <div id="valAppCardTotalCnt" class="text-base font-bold mt-0.5">- 筆</div>
-      </div>
-      <div class="bg-[#FAF3E0] border border-[#1D3557]/15 rounded-md px-3 py-2">
-        <div class="text-[11px] text-[#1D3557]/75">純工程管考案件</div>
-        <div id="valAppCardPureCnt" class="text-base font-bold text-[#004E89] mt-0.5">- 筆</div>
-      </div>
-      <div class="bg-[#FAF3E0] border border-[#1D3557]/15 rounded-md px-3 py-2">
-        <div class="text-[11px] text-[#1D3557]/75">設計 / 用地 / 補助</div>
-        <div id="valAppCardOtherCnt" class="text-base font-bold text-[#1D3557] mt-0.5">- 筆</div>
-      </div>
-      <div class="bg-[#FAF3E0] border border-[#1D3557]/15 rounded-md px-3 py-2">
-        <div class="text-[11px] text-[#1D3557]/75">核定總預算</div>
-        <div id="valAppCardTotalBudget" class="text-base font-bold text-[#ED6D35] mt-0.5">- 億元</div>
+    <!-- 2:6:2 三欄資訊卡（固定鎖定最新核定年度，預設隱藏） -->
+    <div id="approvalKpiWrap" class="${v2AppShowKpiCards ? "" : "hidden"}">
+      <div class="approval-kpi-grid mb-2.5 text-xs">
+        <!-- 左側主卡 22% -->
+        <div class="bg-[#ED6D35] text-white rounded-md px-3.5 py-2.5 shadow-xs flex flex-col justify-between">
+          <div id="lblAppCardTotalTitle" class="text-[11px] font-bold text-white/90">${latestYr} 年度核定總覽</div>
+          <div class="mt-2 space-y-1">
+            <div id="valAppCardTotalCnt" class="text-2xl font-bold leading-tight tabular-nums">- 件</div>
+            <div class="text-[11px] text-white/90 flex items-baseline gap-1">
+              <span>核定總預算</span>
+              <span id="valAppCardTotalBudget" class="text-sm font-bold text-white tabular-nums">- 億元</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 中間寬卡 58%：8 大類別分布 -->
+        <div class="bg-[#FAF3E0] border border-[#1D3557]/15 rounded-md px-3 py-2 flex flex-col justify-center">
+          <div id="appCatGrid" class="approval-cat-grid"></div>
+        </div>
+
+        <!-- 右側卡片 20%：工程管考案件（可點擊快篩） -->
+        <div id="cardAppPureEng" role="button" tabindex="0" onclick="toggleApprovalPureEngFilter()"
+          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleApprovalPureEngFilter();}"
+          class="approval-kpi-clickable bg-[#FAF3E0] border border-[#1D3557]/15 rounded-md px-3.5 py-2.5 flex flex-col justify-between">
+          <div class="text-[11px] font-bold text-[#1D3557]/80">工程管考案件</div>
+          <div class="mt-2">
+            <div id="valAppCardPureCnt" class="text-2xl font-bold text-[#004E89] leading-tight tabular-nums">- 件</div>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- 篩選與操作列 -->
     <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs">
       <div class="flex flex-wrap items-center gap-2">
-        <select id="selAppYear" onchange="renderApprovalTableBody()" class="border border-[#1D3557]/25 rounded px-2 py-1 bg-white font-bold text-[#1D3557]">
-          ${years.map(y => `<option value="${y}">${y} 年度${y === latestYr ? "（當年度）" : ""}</option>`).join("")}
-          <option value="ALL">全部年度（歷年彙總）</option>
+        <select id="selAppNature" onchange="renderApprovalTableBody()" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557]">
+          <option value="ALL">全部性質</option>
+          ${natureList.map(nat => `<option value="${escapeHtmlAttr(nat)}">${escapeHtmlAttr(nat)}</option>`).join("")}
         </select>
-        <select id="selAppStage" onchange="renderApprovalTableBody()" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557]">
-          <option value="ACTIVE">有效核定</option>
-          <option value="撤案">已撤案</option>
-          <option value="ALL">全部狀態</option>
+        <select id="selAppCategory" onchange="onApprovalCategorySelectChange()" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557]">
+          <option value="ALL">全部類別</option>
+          ${catList.map(cat => `<option value="${escapeHtmlAttr(cat)}">${escapeHtmlAttr(cat)}</option>`).join("")}
         </select>
         <select id="selAppExecStatus" onchange="renderApprovalTableBody()" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557]">
           <option value="ALL">全部執行狀態</option>
@@ -512,10 +659,9 @@ function renderApprovalView() {
           <option value="已決算">已決算 / 已結案</option>
         </select>
         <select id="selAppPhase" onchange="renderApprovalTableBody()" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557]">
-          <option value="ALL">全部梯次</option>
+          <option value="ALL">全部階段</option>
           <option value="先期">先期</option>
           <option value="增辦">增辦</option>
-          <option value="期中">期中</option>
         </select>
         <select id="selAppBranch" onchange="renderApprovalTableBody()" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557]">
           <option value="ALL">全部分署</option>
@@ -533,51 +679,77 @@ function renderApprovalView() {
       </div>
     </div>
 
-    <!-- 主表格（新增動態介接「執行狀態」欄） -->
-    <div class="flex justify-end mb-1">
+    <!-- 主表格（動態個人化欄位 + 介接執行狀態） -->
+    <div class="flex flex-wrap items-center justify-end gap-3 mb-1">
+      <label class="inline-flex items-center gap-1 text-[11px] text-[#1D3557]/75 cursor-pointer select-none">
+        <input id="chkAppShowKpi" type="checkbox" onchange="toggleApprovalKpiCards(this.checked)" class="rounded border-[#1D3557]/30 accent-[#ED6D35]" />
+        <span>顯示統計卡片</span>
+      </label>
+      <label class="inline-flex items-center gap-1 text-[11px] text-[#1D3557]/75 cursor-pointer select-none">
+        <input id="chkAppIncludeCancelled" type="checkbox" onchange="renderApprovalTableBody()" class="rounded border-[#1D3557]/30 accent-[#ED6D35]" />
+        <span>含撤案</span>
+      </label>
       <span class="text-[11px] text-[#1D3557]/55">單位：千元</span>
+      <button type="button" onclick="openApprovalColumnConfig()" class="btn-col-config" title="自訂顯示欄位與順序" aria-label="自訂顯示欄位與順序">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>欄位</span>
+      </button>
     </div>
     <div class="overflow-x-auto bg-white border border-[#1D3557]/15 rounded">
       <table class="w-full text-left border-collapse text-xs">
-        <thead class="sticky top-0 z-10">
-          <tr>
-            <th class="px-2 py-2 text-center whitespace-nowrap">年度</th>
-            <th class="px-2 py-2 text-center whitespace-nowrap">性質 / 類別</th>
-            <th class="px-2 py-2 text-center whitespace-nowrap">分署別</th>
-            <th class="px-2 py-2 min-w-[230px]">案件名稱 / 縣市.溪別</th>
-            <th class="px-2 py-2 text-right whitespace-nowrap">核定經費</th>
-            <th class="px-2 py-2 text-right whitespace-nowrap">可支用經費</th>
-            <th class="px-2 py-2 text-center whitespace-nowrap">工程編號</th>
-            <th class="px-2 py-2 text-center whitespace-nowrap">執行狀態</th>
-            <th class="px-2 py-2 text-center whitespace-nowrap">地方關切</th>
-            ${isAdmin ? `<th class="px-2 py-2 text-center whitespace-nowrap">編輯</th>` : ""}
-          </tr>
-        </thead>
+        <thead id="theadApproval" class="sticky top-0 z-10"></thead>
         <tbody id="tbodyApproval" class="divide-y divide-slate-200"></tbody>
       </table>
     </div>
   `;
 
-  if (document.getElementById("selAppYear")) document.getElementById("selAppYear").value = targetYear;
-  if (document.getElementById("selAppStage")) document.getElementById("selAppStage").value = prev.stage;
+  const selNatureEl = document.getElementById("selAppNature");
+  if (selNatureEl) selNatureEl.value = (prev.nature === "ALL" || natureList.includes(prev.nature)) ? prev.nature : "ALL";
+  if (document.getElementById("selAppCategory")) document.getElementById("selAppCategory").value = prev.category;
   if (document.getElementById("selAppExecStatus")) document.getElementById("selAppExecStatus").value = prev.execStatus;
   if (document.getElementById("selAppPhase")) document.getElementById("selAppPhase").value = prev.phase;
   if (document.getElementById("selAppBranch")) document.getElementById("selAppBranch").value = prev.branch;
-  if (document.getElementById("txtAppKeyword")) document.getElementById("txtAppKeyword").value = prev.kw;
+  if (document.getElementById("chkAppShowKpi")) document.getElementById("chkAppShowKpi").checked = v2AppShowKpiCards;
+  if (document.getElementById("chkAppIncludeCancelled")) document.getElementById("chkAppIncludeCancelled").checked = prev.includeCancelled;
+  if (document.getElementById("txtAppKeyword")) document.getElementById("txtAppKeyword").value = prevRawKw || prev.kw;
 
   renderApprovalTableBody();
 }
 
+function getApprovalBranchSortRank(rawBranch) {
+  const norm = v2NormBranch(rawBranch);
+  if (typeof CHINESE_NUM_ORDER !== "undefined") {
+    const rank = CHINESE_NUM_ORDER[norm] || CHINESE_NUM_ORDER[String(rawBranch || "").trim()];
+    if (rank) return rank;
+  }
+  const idx = V2_BRANCH_KEYS.indexOf(norm);
+  return idx >= 0 ? idx + 1 : 99;
+}
+
 function getFilteredApprovalRows() {
-  const { stage, year, phase, branch, execStatus, kw } = getApprovalFilters();
-  return v2ActiveCases.filter(c => {
-    if (stage === "ACTIVE") {
-      if (c.lifecycle_stage === "撤案" || c.lifecycle_stage === "已結案入庫") return false;
-    } else if (stage !== "ALL") {
-      if (c.lifecycle_stage !== stage) return false;
+  const { year, includeCancelled, nature, category, phase, branch, execStatus, pureEngOnly, kw } = getApprovalFilters();
+  return (v2ActiveCases || []).filter(c => {
+    const stage = String(c.lifecycle_stage || "").trim();
+    if (stage === "已結案入庫") return false;
+    if (!includeCancelled && stage === "撤案") return false;
+
+    if (String(c["核定年度"] || "").trim() !== year) return false;
+    if (!v2MatchNatureFilter(c["性質"], nature)) return false;
+    if (category !== "ALL" && v2NormCat(c["類別"]) !== category) return false;
+    if (pureEngOnly && !v2IsPureEngineering(c)) return false;
+
+    if (phase !== "ALL") {
+      const phaseVal = String(c["核定梯次"] || "先期").trim();
+      if (phase === "增辦") {
+        if (phaseVal !== "增辦" && phaseVal !== "期中") return false;
+      } else if (phaseVal !== phase) {
+        return false;
+      }
     }
-    if (year !== "ALL" && String(c["核定年度"]) !== year) return false;
-    if (phase !== "ALL" && c["核定梯次"] !== phase) return false;
+
     if (branch !== "ALL" && v2NormBranch(c["分署"]) !== branch) return false;
 
     if (execStatus !== "ALL") {
@@ -594,6 +766,21 @@ function getFilteredApprovalRows() {
       if (!hay.includes(kw)) return false;
     }
     return true;
+  }).sort((a, b) => {
+    const catA = V2_APPROVAL_CATEGORY_SORT_ORDER[v2NormCat(a["類別"])] || 99;
+    const catB = V2_APPROVAL_CATEGORY_SORT_ORDER[v2NormCat(b["類別"])] || 99;
+    if (catA !== catB) return catA - catB;
+
+    const brA = getApprovalBranchSortRank(a["分署"]);
+    const brB = getApprovalBranchSortRank(b["分署"]);
+    if (brA !== brB) return brA - brB;
+
+    const codeA = String(a["工程編號"] || a.case_uid || "").trim();
+    const codeB = String(b["工程編號"] || b.case_uid || "").trim();
+    const cmpCode = codeA.localeCompare(codeB, "zh-Hant", { numeric: true });
+    if (cmpCode !== 0) return cmpCode;
+
+    return String(a.case_uid || "").localeCompare(String(b.case_uid || ""), "zh-Hant", { numeric: true });
   });
 }
 
@@ -640,7 +827,7 @@ async function handleInlineCodeKey(event, uid) {
     if (json.status === "success") {
       const target = v2ActiveCases.find(x => x.case_uid === uid);
       if (target) target["工程編號"] = newCode;
-      renderApprovalView();
+      renderApprovalTableBody();
     } else {
       alert(json.message || "儲存失敗");
       renderApprovalTableBody();
@@ -651,6 +838,92 @@ async function handleInlineCodeKey(event, uid) {
   }
 }
 
+function renderApprovalHeaderCell(col) {
+  const key = col.key;
+  const label = escapeHtmlAttr(col.label || key);
+  if (key === "name_loc") {
+    return `<th class="px-2 py-2 min-w-[230px]">${label}</th>`;
+  }
+  if (key === "approved_budget" || key === "usable_budget") {
+    return `<th class="px-2 py-2 text-right whitespace-nowrap tabular-nums">${label}</th>`;
+  }
+  if (key === "remark") {
+    return `<th class="px-2 py-2 min-w-[160px]">${label}</th>`;
+  }
+  return `<th class="px-2 py-2 text-center whitespace-nowrap">${label}</th>`;
+}
+
+function renderApprovalBodyCell(colKey, c, ctx) {
+  switch (colKey) {
+    case "year_phase":
+      return `
+        <td class="px-2 py-2 text-center whitespace-nowrap">
+          <div class="font-bold text-[#1D3557] tabular-nums">${escapeHtmlAttr(c["核定年度"])}</div>
+          <div class="text-[10px] ${c["核定梯次"] === "期中" || c["核定梯次"] === "增辦" ? "text-[#ED6D35]" : "text-[#1D3557]/55"}">${escapeHtmlAttr(c["核定梯次"] || "先期")}</div>
+        </td>
+      `;
+    case "nature_cat": {
+      const natureLabel = v2NormNature(c["性質"]);
+      return `
+        <td class="px-2 py-2 text-center whitespace-nowrap">
+          <div>${escapeHtmlAttr(natureLabel || "-")}</div>
+          <div class="text-[10px] text-[#1D3557]/60">${escapeHtmlAttr(c["類別"] || "-")}</div>
+        </td>
+      `;
+    }
+    case "branch":
+      return `<td class="px-2 py-2 text-center font-bold whitespace-nowrap">${v2DisplayBranch(c["分署"])}</td>`;
+    case "name_loc":
+      return `
+        <td class="px-2 py-2">
+          <div class="font-bold text-[#1D3557]">
+            ${escapeHtmlAttr(c["案件名稱"])}
+            ${ctx.isCancelled ? `<span class="ml-1 px-1.5 py-0.2 rounded bg-slate-200 text-slate-600 text-[10px]">撤案</span>` : ""}
+          </div>
+          <div class="text-[10px] text-[#1D3557]/65">${escapeHtmlAttr(ctx.locSubText)}</div>
+        </td>
+      `;
+    case "approved_budget":
+      return `<td class="px-2 py-2 text-right font-mono font-bold text-[#1D3557] whitespace-nowrap tabular-nums">${formatIntThousand(c["核定經費_千元"])}</td>`;
+    case "usable_budget":
+      return `<td class="px-2 py-2 text-right font-mono text-[#1D3557] whitespace-nowrap tabular-nums">${formatIntThousand(c["可支用經費_千元"])}</td>`;
+    case "eng_code":
+      return `
+        <td class="px-2 py-2 text-center whitespace-nowrap">
+          ${ctx.codeCellHtml}
+          ${c["核定文號"] ? `<div class="text-[10px] text-[#1D3557]/55">${escapeHtmlAttr(c["核定文號"])}</div>` : ""}
+        </td>
+      `;
+    case "exec_status":
+      return `
+        <td class="px-2 py-2 text-center whitespace-nowrap">
+          <span class="inline-block px-2 py-0.5 rounded border text-[11px] font-bold ${ctx.execState.badgeCls}">${escapeHtmlAttr(ctx.execState.label)}</span>
+        </td>
+      `;
+    case "concern":
+      return `<td class="px-2 py-2 text-center">${c["地方關切"] ? `<span class="inline-block px-1.5 py-0.5 rounded bg-[#FAF3E0] text-[#004E89] border border-[#004E89]/25 text-[11px]">${escapeHtmlAttr(c["地方關切"])}</span>` : "-"}</td>`;
+    case "action":
+      return `<td class="px-2 py-2 text-center whitespace-nowrap"><button type="button" onclick="openV2ApprovalEditModal('${c.case_uid}')" class="btn-icon-edit" title="編輯" aria-label="編輯"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path></svg></button></td>`;
+    case "county":
+      return `
+        <td class="px-2 py-2 text-center whitespace-nowrap">
+          <div>${escapeHtmlAttr(ctx.countyText || "-")}</div>
+          ${c["鄉鎮"] ? `<div class="text-[10px] text-[#1D3557]/60">${escapeHtmlAttr(c["鄉鎮"])}</div>` : ""}
+        </td>
+      `;
+    case "water_system":
+      return `<td class="px-2 py-2 text-center whitespace-nowrap">${escapeHtmlAttr(String(c["水系"] || "").trim() || "-")}</td>`;
+    case "stream":
+      return `<td class="px-2 py-2 text-center whitespace-nowrap">${escapeHtmlAttr(ctx.streamText || "-")}</td>`;
+    case "remark":
+      return `<td class="px-2 py-2 text-[#1D3557]/80 max-w-[240px] break-words">${escapeHtmlAttr(String(c["備註資訊"] || "").trim() || "-")}</td>`;
+    case "prev_code":
+      return `<td class="px-2 py-2 text-center font-mono text-[11px] text-[#004E89] whitespace-nowrap" title="${escapeHtmlAttr(c["重新核定歷程"] || "")}">${escapeHtmlAttr(ctx.prevCodeStr || "-")}</td>`;
+    default:
+      return `<td class="px-2 py-2 text-center">-</td>`;
+  }
+}
+
 function renderApprovalTableBody() {
   const tbody = document.getElementById("tbodyApproval");
   if (!tbody) return;
@@ -658,8 +931,14 @@ function renderApprovalTableBody() {
   updateApprovalSummaryCards(year);
 
   const isAdmin = canEditApproval();
+  const cols = getApprovalVisibleColumns(isAdmin);
+  const thead = document.getElementById("theadApproval");
+  if (thead) {
+    thead.innerHTML = `<tr>${cols.map(col => renderApprovalHeaderCell(col)).join("")}</tr>`;
+  }
+
   const rows = getFilteredApprovalRows();
-  const colSpan = isAdmin ? 10 : 9;
+  const colSpan = Math.max(cols.length, 1);
 
   if (!rows.length) {
     tbody.innerHTML = `<tr><td colspan="${colSpan}" class="py-8 text-center text-slate-400">無符合條件的案件</td></tr>`;
@@ -685,37 +964,11 @@ function renderApprovalTableBody() {
 
     const prevCodeStr = String(c["前次工程編號"] || "").trim();
     const execState = resolveCaseExecutionStatus(c);
+    const ctx = { isCancelled, countyText, streamText, locSubText, codeCellHtml, prevCodeStr, execState };
 
     return `
       <tr class="${bg} hover:bg-[#FAF3E0]/70 ${isCancelled ? "opacity-55" : ""}">
-        <td class="px-2 py-2 text-center whitespace-nowrap">
-          <div class="font-bold text-[#1D3557]">${escapeHtmlAttr(c["核定年度"])}</div>
-          <div class="text-[10px] ${c["核定梯次"] === "期中" || c["核定梯次"] === "增辦" ? "text-[#ED6D35]" : "text-[#1D3557]/55"}">${escapeHtmlAttr(c["核定梯次"] || "先期")}</div>
-        </td>
-        <td class="px-2 py-2 text-center whitespace-nowrap">
-          <div>${escapeHtmlAttr(c["性質"] || "-")}</div>
-          <div class="text-[10px] text-[#1D3557]/60">${escapeHtmlAttr(c["類別"] || "-")}</div>
-        </td>
-        <td class="px-2 py-2 text-center font-bold whitespace-nowrap">${v2DisplayBranch(c["分署"])}</td>
-        <td class="px-2 py-2">
-          <div class="font-bold text-[#1D3557]">
-            ${escapeHtmlAttr(c["案件名稱"])}
-            ${isCancelled ? `<span class="ml-1 px-1.5 py-0.2 rounded bg-slate-200 text-slate-600 text-[10px]">撤案</span>` : ""}
-          </div>
-          <div class="text-[10px] text-[#1D3557]/65">${escapeHtmlAttr(locSubText)}</div>
-        </td>
-        <td class="px-2 py-2 text-right font-mono font-bold text-[#1D3557] whitespace-nowrap">${formatIntThousand(c["核定經費_千元"])}</td>
-        <td class="px-2 py-2 text-right font-mono text-[#1D3557] whitespace-nowrap">${formatIntThousand(c["可支用經費_千元"])}</td>
-        <td class="px-2 py-2 text-center whitespace-nowrap">
-          ${codeCellHtml}
-          ${c["核定文號"] ? `<div class="text-[10px] text-[#1D3557]/55">${escapeHtmlAttr(c["核定文號"])}</div>` : ""}
-          ${prevCodeStr ? `<div class="text-[10px] text-[#004E89] font-mono" title="${escapeHtmlAttr(c["重新核定歷程"] || "")}">原：${escapeHtmlAttr(prevCodeStr)}</div>` : ""}
-        </td>
-        <td class="px-2 py-2 text-center whitespace-nowrap">
-          <span class="inline-block px-2 py-0.5 rounded border text-[11px] font-bold ${execState.badgeCls}">${escapeHtmlAttr(execState.label)}</span>
-        </td>
-        <td class="px-2 py-2 text-center">${c["地方關切"] ? `<span class="inline-block px-1.5 py-0.5 rounded bg-[#FAF3E0] text-[#004E89] border border-[#004E89]/25 text-[11px]">${escapeHtmlAttr(c["地方關切"])}</span>` : "-"}</td>
-        ${isAdmin ? `<td class="px-2 py-2 text-center whitespace-nowrap"><button type="button" onclick="openV2ApprovalEditModal('${c.case_uid}')" class="btn-icon-edit" title="編輯" aria-label="編輯"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path></svg></button></td>` : ""}
+        ${cols.map(col => renderApprovalBodyCell(col.key, c, ctx)).join("")}
       </tr>
     `;
   }).join("");
@@ -737,7 +990,7 @@ function updateV2PullMasterPreview() {
   const list = (allRecords || []).filter(r => String(r["年度"]) === yr && (parseFloat(r["核定經費_千元"]) || 0) > 0);
   const sumYi = list.reduce((acc, r) => acc + (parseFloat(r["核定經費_千元"]) || 0), 0) / 100000;
   const lbl = document.getElementById("lblV2PullMasterCount");
-  if (lbl) lbl.textContent = `${yr} 年度共 ${list.length} 筆（合計 ${sumYi.toFixed(2)} 億元）`;
+  if (lbl) lbl.textContent = `${yr} 年度共 ${list.length} 件（合計 ${sumYi.toFixed(2)} 億元）`;
 }
 
 async function confirmV2PullFromMaster() {
@@ -911,7 +1164,7 @@ function handleV2ApprovalExcelSelect(event) {
 
       const cYear = findCol([h => h.comb === "年度"]);
       const cCat = findCol([h => h.comb === "類別"]);
-      const cApp = findCol([h => h.comb === "附表"]);
+      const cApp = findCol([h => h.comb === "附表" || h.comb === "性質"]);
       const cBranch = findCol([h => ["分署", "分署別", "執行單位"].includes(h.comb)]);
       const cCounty = findCol([h => h.comb === "縣市" || h.comb === "縣市別"]);
       const cTown = findCol([
@@ -1000,7 +1253,7 @@ function handleV2ApprovalExcelSelect(event) {
     v2PendingApprovalImport = parsed;
     ensureV2ApprovalModals();
     document.getElementById("lblV2AppImportSummary").textContent =
-      `《${file.name}》共 ${parsed.length} 筆（偵測跨年重核定舊案 ${autoReapproveCnt} 筆、需求代核定 ${fallbackCnt} 筆、地方關切 ${concernCnt} 筆）`;
+      `《${file.name}》共 ${parsed.length} 件（偵測跨年重核定舊案 ${autoReapproveCnt} 件、需求代核定 ${fallbackCnt} 件、地方關切 ${concernCnt} 件）`;
     renderV2ImportPreviewTable();
     document.getElementById("modalV2AppImport").classList.remove("hidden");
     event.target.value = "";
@@ -1044,6 +1297,25 @@ async function confirmV2ApprovalImport() {
   }
 }
 
+function setV2EdNatureValue(rawNature) {
+  const sel = document.getElementById("v2EdNature");
+  if (!sel) return;
+  Array.from(sel.querySelectorAll('option[data-legacy-nature="1"]')).forEach(opt => opt.remove());
+
+  const currentList = v2GetCurrentNaturesList();
+  const normVal = v2NormNature(rawNature);
+  const targetVal = (normVal && normVal !== "-") ? normVal : "河川";
+
+  if (!currentList.includes(targetVal)) {
+    const opt = document.createElement("option");
+    opt.value = targetVal;
+    opt.textContent = targetVal;
+    opt.setAttribute("data-legacy-nature", "1");
+    sel.appendChild(opt);
+  }
+  sel.value = targetVal;
+}
+
 function openV2ApprovalCreateModal() {
   if (!canEditApproval()) return alert("僅「系統管理」身分可新增案件");
   ensureV2ApprovalModals();
@@ -1061,7 +1333,7 @@ function openV2ApprovalCreateModal() {
   document.getElementById("v2EdDocNo").value = "";
   document.getElementById("v2EdCode").value = "";
   document.getElementById("v2EdBranch").value = "一分署";
-  document.getElementById("v2EdNature").value = "河川";
+  setV2EdNatureValue("河川");
   document.getElementById("v2EdCategory").value = "工程";
   document.getElementById("v2EdCounty").value = "";
   document.getElementById("v2EdTown").value = "";
@@ -1121,7 +1393,7 @@ function openV2ApprovalEditModal(uid) {
   document.getElementById("v2EdDocNo").value = c["核定文號"] || "";
   document.getElementById("v2EdCode").value = c["工程編號"] || "";
   document.getElementById("v2EdBranch").value = v2DisplayBranch(c["分署"]) === "-" ? "一分署" : v2DisplayBranch(c["分署"]);
-  document.getElementById("v2EdNature").value = c["性質"] || "河川";
+  setV2EdNatureValue(c["性質"]);
   document.getElementById("v2EdCategory").value = c["類別"] || "工程";
   document.getElementById("v2EdCounty").value = c["縣市"] || "";
   document.getElementById("v2EdTown").value = c["鄉鎮"] || "";
@@ -1319,6 +1591,8 @@ function ensureV2ApprovalModals() {
 
   if (!document.getElementById("modalV2AppEdit")) {
     const branchOpts = V2_BRANCH_KEYS.map(b => `<option value="${v2DisplayBranch(b)}">${v2DisplayBranch(b)}</option>`).join("");
+    const natureOpts = v2GetCurrentNaturesList()
+      .map(n => `<option value="${escapeHtmlAttr(n)}">${escapeHtmlAttr(n)}</option>`).join("");
     const catOpts = (typeof CATEGORIES_LIST !== "undefined" ? CATEGORIES_LIST : ["工程", "維修改善工程", "委託設計/監造", "用地取得", "用地先期作業", "橋梁改建/補助", "補助案件", "逕流分擔/補助"])
       .map(c => `<option value="${c}">${c}</option>`).join("");
 
@@ -1432,7 +1706,7 @@ function ensureV2ApprovalModals() {
               </div>
               <div>
                 <label class="font-bold block mb-1">性質</label>
-                <input id="v2EdNature" type="text" placeholder="河川 / 區域排水 / 海岸" class="w-full border border-[#1D3557]/20 bg-white rounded px-2 py-1" />
+                <select id="v2EdNature" class="w-full border border-[#1D3557]/20 bg-white rounded px-2 py-1">${natureOpts}</select>
               </div>
               <div>
                 <label class="font-bold block mb-1">類別</label>

@@ -4,14 +4,15 @@ let chartBranch = null;
 let selectedBranchForChart = "【全部分署】";
 let trendChartMode = "total"; // "total" | "category" | "nature"
 
-// 組合 4B 協調色盤（普魯士藍、群青藍、日系柿子橘與低飽和大地輔色）
+// 組合 4B 協調色盤（普魯士藍、群青藍、海洋青藍、日系柿子橘與低飽和大地輔色）
 const NATURE_SERIES_CONFIG = [
   { key: "河川", color: "#1D3557" },
   { key: "區排", color: "#004E89" },
-  { key: "土地調適", color: "#ED6D35" },
-  { key: "環境營造", color: "#3D7A6E" },
+  { key: "海岸", color: "#2A9D8F" },
+  { key: "調適", color: "#ED6D35" },
+  { key: "環境", color: "#4F8A6B" },
   { key: "整建", color: "#6C7A9C" },
-  { key: "維修改善", color: "#B85A3A" },
+  { key: "維修", color: "#B85A3A" },
   { key: "其他", color: "#64748b" }
 ];
 
@@ -348,7 +349,9 @@ function renderNatureStructureChart(years, targetLbl) {
   const sortedYears = sortYearsAscending(years);
   const xLabels = sortedYears.map(y => `${y}年`);
   const enableZoom = xLabels.length > 10;
-  const knownKeys = ["河川", "區排", "土地調適", "環境營造", "整建", "維修改善"];
+  const knownKeys = typeof V2_NATURE_LIST_ALL !== "undefined"
+    ? V2_NATURE_LIST_ALL
+    : ["河川", "區排", "海岸", "調適", "環境", "整建", "維修"];
   const amtSeriesMap = {};
   const cntSeriesMap = {};
 

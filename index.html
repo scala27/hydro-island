@@ -106,45 +106,9 @@
         <span class="tip-text">重新同步</span>
       </button>
 
-      <div class="relative" id="topMenuContainer">
-        <button id="btnTopMenu" onclick="toggleTopMenu(event)" class="icon-tip text-slate-200 hover:text-[#ED6D35] p-1.5 transition focus:outline-none" aria-label="功能選單">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="4" y1="6" x2="20" y2="6"/>
-            <line x1="4" y1="12" x2="20" y2="12"/>
-            <line x1="4" y1="18" x2="20" y2="18"/>
-          </svg>
-          <span id="adminIndicatorDot" class="hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-[#ED6D35]"></span>
-          <span class="tip-text">功能選單</span>
-        </button>
-
-        <div id="topMenuDropdown" class="hidden absolute right-0 mt-2 w-52 bg-[#F7F5F0] text-[#1D3557] rounded-md shadow-xl border border-[#1D3557]/15 py-1 z-50 text-xs">
-          <button onclick="closeTopMenu(); toggleKpiSection();" class="w-full text-left px-3.5 py-2 hover:bg-[#FAF3E0] flex items-center gap-2 font-medium text-[#1D3557]">
-            <svg class="w-4 h-4 text-[#004E89]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-            <span id="menuToggleKpiLabel">顯示統計卡片</span>
-          </button>
-
-          <button id="menuAdminLogin" onclick="closeTopMenu(); openAdminModal();" class="w-full text-left px-3.5 py-2 hover:bg-[#FAF3E0] flex items-center gap-2 font-medium text-[#1D3557]">
-            <svg class="w-4 h-4 text-[#004E89]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <span>身分登入</span>
-          </button>
-
-          <button id="menuRoleLogout" onclick="closeTopMenu(); logoutV2Role();" class="hidden w-full text-left px-3.5 py-2 hover:bg-[#FAF3E0] flex items-center gap-2 font-bold text-[#ED6D35]">
-            <svg class="w-4 h-4 text-[#ED6D35]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-            <span id="lblRoleLogoutText">登出</span>
-          </button>
-
-          <div class="border-t border-[#1D3557]/10 my-1"></div>
-
-          <button id="menuImportExcel" onclick="closeTopMenu(); triggerV2ApprovalExcelInput();" class="hidden w-full text-left px-3.5 py-2 hover:bg-[#FAF3E0] flex items-center gap-2 font-medium text-[#ED6D35]">
-            <svg class="w-4 h-4 text-[#ED6D35]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            <span>匯入核定 Excel</span>
-          </button>
-
-          <button onclick="closeTopMenu(); exportCurrentExcel();" class="w-full text-left px-3.5 py-2 hover:bg-[#FAF3E0] flex items-center gap-2 font-medium text-[#1D3557]">
-            <svg class="w-4 h-4 text-[#004E89]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span>匯出查詢明細</span>
-          </button>
-        </div>
+      <div id="v2HeaderAuthBox" class="flex items-center gap-2 pl-2 ml-0.5 border-l border-white/15">
+        <div id="v2AuthStatusBadge" class="text-[11px] font-bold text-white/80 whitespace-nowrap">檢視模式</div>
+        <button type="button" id="btnQuickLoginTrigger" onclick="openAdminModal()" class="px-2.5 py-1 rounded bg-white/10 hover:bg-[#ED6D35] text-white border border-white/25 hover:border-[#ED6D35] text-[11px] font-bold whitespace-nowrap transition">身分登入</button>
       </div>
       <input type="file" id="fileV2ApprovalExcel" accept=".xlsx,.xls,.xlsm" class="hidden" onchange="handleV2ApprovalExcelSelect(event)" />
     </div>
@@ -210,11 +174,6 @@
             歷年總庫
           </button>
         </nav>
-
-        <div class="flex items-center gap-2">
-          <div id="v2AuthStatusBadge" class="text-[11px] font-bold text-[#1D3557]/65">檢視模式</div>
-          <button type="button" id="btnQuickLoginTrigger" onclick="openAdminModal()" class="px-2.5 py-1 rounded bg-white hover:bg-[#FAF3E0] text-[#1D3557] border border-[#1D3557]/20 text-[11px] font-bold transition">身分登入</button>
-        </div>
       </div>
 
       <!-- 主頁籤 1：年度核定案件（由 js/v2_approval.js 渲染） -->
@@ -289,8 +248,12 @@
               <select id="filterNature" onchange="applyFilters()" class="border border-[#1D3557]/20 rounded px-2 py-1 bg-white text-[#1D3557] flex-1 md:flex-none md:w-[156px]">
                 <option value="ALL">全部性質</option>
                 <option value="河川">河川</option>
+                <option value="區排">區排</option>
                 <option value="海岸">海岸</option>
-                <option value="區域排水">區域排水</option>
+                <option value="調適">調適</option>
+                <option value="環境">環境</option>
+                <option value="整建">整建</option>
+                <option value="維修">維修</option>
               </select>
             </div>
             <div class="flex items-center gap-1 order-1 md:order-8">
@@ -312,6 +275,8 @@
                 <input type="checkbox" id="chkOnlyConcern" onchange="applyFilters()" class="rounded accent-[#ED6D35]" />
                 <span>僅顯示地方關切</span>
               </label>
+              <button type="button" id="btnHistoryToggleKpi" onclick="toggleKpiSection()" class="px-2 py-0.5 rounded bg-white hover:bg-[#FAF3E0] text-[#1D3557] border border-[#1D3557]/20 font-bold transition"><span id="menuToggleKpiLabel">顯示統計卡片</span></button>
+              <button type="button" id="btnHistoryExportExcel" onclick="exportCurrentExcel()" class="px-2 py-0.5 rounded bg-white hover:bg-[#FAF3E0] text-[#004E89] border border-[#004E89]/30 font-bold transition">匯出查詢明細</button>
               <button type="button" onclick="resetDetailColumnWidths()" class="hidden md:inline text-[#004E89] hover:text-[#ED6D35] underline underline-offset-2">重設欄寬</button>
               <span class="text-[#1D3557]/55">單位：千元</span>
             </div>
@@ -518,6 +483,7 @@
   <script src="js/charts.js"></script>
   <script src="js/admin_excel.js"></script>
   <script src="js/mobile_view.js"></script>
+  <script src="js/v2_approval_columns.js"></script>
   <script src="js/v2_approval.js"></script>
   <script src="js/v2_progress.js"></script>
   <script src="js/v2_ecology.js"></script>
