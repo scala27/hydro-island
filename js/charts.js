@@ -15,16 +15,37 @@ const NATURE_SERIES_CONFIG = [
   { key: "其他", color: "#64748b" }
 ];
 
-function initCharts() {
-  chartCountyTrend = echarts.init(document.getElementById("chartCountyTrend"));
-  chartTrend = echarts.init(document.getElementById("chartTrend"));
-  chartBranch = echarts.init(document.getElementById("chartBranch"));
+let chartsResizeBound = false;
 
-  window.addEventListener("resize", () => {
-    chartCountyTrend && chartCountyTrend.resize();
-    chartTrend && chartTrend.resize();
-    chartBranch && chartBranch.resize();
-  });
+function ensureChartInstance(currentInstance, domId) {
+  const dom = document.getElementById(domId);
+  if (!dom || dom.offsetWidth === 0) return null;
+  if (currentInstance && !currentInstance.isDisposed()) {
+    return currentInstance;
+  }
+  return echarts.init(dom);
+}
+
+function safeResizeChart(chartInstance, domId) {
+  if (!chartInstance || chartInstance.isDisposed()) return;
+  const dom = document.getElementById(domId);
+  if (!dom || dom.offsetWidth === 0) return;
+  chartInstance.resize();
+}
+
+function initCharts() {
+  chartCountyTrend = ensureChartInstance(chartCountyTrend, "chartCountyTrend");
+  chartTrend = ensureChartInstance(chartTrend, "chartTrend");
+  chartBranch = ensureChartInstance(chartBranch, "chartBranch");
+
+  if (!chartsResizeBound) {
+    chartsResizeBound = true;
+    window.addEventListener("resize", () => {
+      safeResizeChart(chartCountyTrend, "chartCountyTrend");
+      safeResizeChart(chartTrend, "chartTrend");
+      safeResizeChart(chartBranch, "chartBranch");
+    });
+  }
 }
 
 function getTrendChartTitle() {
@@ -206,8 +227,9 @@ function toggleCountyTablePanel() {
     if (lbl) lbl.textContent = "收合左側表";
   }
   setTimeout(() => {
+    chartCountyTrend = ensureChartInstance(chartCountyTrend, "chartCountyTrend");
     if (chartCountyTrend) {
-      chartCountyTrend.resize();
+      safeResizeChart(chartCountyTrend, "chartCountyTrend");
       renderCountyTrendChart();
     }
   }, 30);
@@ -230,8 +252,9 @@ function toggleBranchTablePanel() {
     if (lbl) lbl.textContent = "收合左側表";
   }
   setTimeout(() => {
+    chartBranch = ensureChartInstance(chartBranch, "chartBranch");
     if (chartBranch) {
-      chartBranch.resize();
+      safeResizeChart(chartBranch, "chartBranch");
       renderBranchComparisonChart();
     }
   }, 30);
@@ -262,6 +285,9 @@ function resetBranchChartToTotal() {
 }
 
 function renderCountyTrendChart() {
+  chartCountyTrend = ensureChartInstance(chartCountyTrend, "chartCountyTrend");
+  if (!chartCountyTrend) return;
+
   if (selectedCountyForChart === "【全臺合計】") {
     const orderedKeys = getCountyTableAxisList();
     const amtMap = {}, cntMap = {};
@@ -316,6 +342,9 @@ function renderCountyTrendChart() {
 }
 
 function renderNatureStructureChart(years, targetLbl) {
+  chartTrend = ensureChartInstance(chartTrend, "chartTrend");
+  if (!chartTrend) return;
+
   const sortedYears = sortYearsAscending(years);
   const xLabels = sortedYears.map(y => `${y}年`);
   const enableZoom = xLabels.length > 10;
@@ -474,6 +503,9 @@ function renderNatureStructureChart(years, targetLbl) {
 }
 
 function renderTrendChart() {
+  chartTrend = ensureChartInstance(chartTrend, "chartTrend");
+  if (!chartTrend) return;
+
   const years = sortYearsAscending(getAllYearsInRange());
   const targetLbl = document.getElementById("selTarget").value;
 
@@ -646,6 +678,9 @@ function renderTrendChart() {
 }
 
 function renderBranchComparisonChart() {
+  chartBranch = ensureChartInstance(chartBranch, "chartBranch");
+  if (!chartBranch) return;
+
   if (selectedBranchForChart && selectedBranchForChart !== "【全部分署】") {
     const years = sortYearsAscending(getAllYearsInRange());
     const targetData = deduplicatedRecords.filter(r => formatBranchDisplayName(r["分署"]) === selectedBranchForChart);
@@ -900,22 +935,32 @@ function buildDualLayerOption(mainTitle, subTitle, xLabels, budgets, counts, lin
 }
 
 function renderActiveCharts() {
-  if (!document.getElementById("viewCounty").classList.contains("hidden")) {
-    chartCountyTrend.resize();
+  const viewHistory = document.getElementById("viewHistory");
+  if (viewHistory && viewHistory.classList.contains("hidden")) return;
+
+  const viewCounty = document.getElementById("viewCounty");
+  if (viewCounty && !viewCounty.classList.contains("hidden")) {
+    chartCountyTrend = ensureChartInstance(chartCountyTrend, "chartCountyTrend");
+    safeResizeChart(chartCountyTrend, "chartCountyTrend");
     renderCountyTrendChart();
   }
-  if (!document.getElementById("viewTrend").classList.contains("hidden")) {
-    chartTrend.resize();
+  const viewTrend = document.getElementById("viewTrend");
+  if (viewTrend && !viewTrend.classList.contains("hidden")) {
+    chartTrend = ensureChartInstance(chartTrend, "chartTrend");
+    safeResizeChart(chartTrend, "chartTrend");
     renderTrendChart();
   }
-  if (!document.getElementById("viewBranch").classList.contains("hidden")) {
+  const viewBranch = document.getElementById("viewBranch");
+  if (viewBranch && !viewBranch.classList.contains("hidden")) {
     renderBranchTable();
-    chartBranch.resize();
+    chartBranch = ensureChartInstance(chartBranch, "chartBranch");
+    safeResizeChart(chartBranch, "chartBranch");
     renderBranchComparisonChart();
   }
 }
 
 async function copyChartToClipboard(chartInstance, chartTitle) {
+  if (!chartInstance || chartInstance.isDisposed()) return;
   try {
     const dataUrl = chartInstance.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: "#ffffff" });
     const blob = await (await fetch(dataUrl)).blob();
@@ -927,6 +972,7 @@ async function copyChartToClipboard(chartInstance, chartTitle) {
 }
 
 function downloadChartPng(chartInstance, filename) {
+  if (!chartInstance || chartInstance.isDisposed()) return;
   const dataUrl = chartInstance.getDataURL({ type: "png", pixelRatio: 2, backgroundColor: "#ffffff" });
   const a = document.createElement("a");
   a.href = dataUrl;
