@@ -64,7 +64,14 @@ function updateApprovalSummaryCards(selectedYear) {
     c.lifecycle_stage !== "已結案入庫" &&
     String(c["核定年度"] || "").trim() === targetYr
   );
-  const pureEngList = baseList.filter(v2IsPureEngineering);
+  const pureStats = typeof getYearPureEngStats === "function"
+    ? getYearPureEngStats(targetYr)
+    : (() => {
+        const list = baseList.filter(v2IsPureEngineering);
+        const active = list.filter(c => String(c.lifecycle_stage || "").trim() !== "已結案").length;
+        const closed = list.filter(c => String(c.lifecycle_stage || "").trim() === "已結案").length;
+        return { totalCount: list.length, activeCount: active, closedCount: closed };
+      })();
   const totalBudgetYi = baseList.reduce((acc, c) => acc + (parseFloat(c["核定經費_千元"]) || 0), 0) / 100000;
 
   const titleEl = document.getElementById("lblAppCardTotalTitle");
@@ -77,7 +84,12 @@ function updateApprovalSummaryCards(selectedYear) {
   if (totalBudgetEl) totalBudgetEl.textContent = `${totalBudgetYi.toFixed(2)} 億元`;
 
   const pureCntEl = document.getElementById("valAppCardPureCnt");
-  if (pureCntEl) pureCntEl.textContent = `${pureEngList.length.toLocaleString()} 件`;
+  if (pureCntEl) pureCntEl.textContent = `${pureStats.totalCount.toLocaleString()} 件`;
+
+  const pureBreakdownEl = document.getElementById("valAppCardPureBreakdown");
+  if (pureBreakdownEl) {
+    pureBreakdownEl.textContent = `管考中 ${pureStats.activeCount.toLocaleString()} 件 / 已結案 ${pureStats.closedCount.toLocaleString()} 件`;
+  }
 
   const pureCard = document.getElementById("cardAppPureEng");
   if (pureCard) {
@@ -150,8 +162,9 @@ function renderApprovalView() {
           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleApprovalPureEngFilter();}"
           class="approval-kpi-clickable bg-[#FAF3E0] border border-[#1D3557]/15 rounded-md px-3.5 py-2.5 flex flex-col justify-between">
           <div class="text-[11px] font-bold text-[#1D3557]/80">工程管考案件</div>
-          <div class="mt-2">
+          <div class="mt-2 space-y-1">
             <div id="valAppCardPureCnt" class="text-2xl font-bold text-[#004E89] leading-tight tabular-nums">- 件</div>
+            <div id="valAppCardPureBreakdown" class="text-[11px] text-[#1D3557]/75 tabular-nums whitespace-nowrap">管考中 - 件 / 已結案 - 件</div>
           </div>
         </div>
       </div>

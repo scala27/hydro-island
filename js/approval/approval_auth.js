@@ -272,3 +272,20 @@ async function loadV2LifecycleData(forceNotify) {
     if (container) container.innerHTML = `<div class="py-8 text-center text-xs text-rose-600">載入失敗：${escapeHtmlAttr(err.message)}</div>`;
   }
 }
+
+function getYearPureEngStats(targetYear) {
+  const yr = (targetYear && targetYear !== "ALL") ? String(targetYear) : getLatestApprovedYear();
+  const pureEngList = (v2ActiveCases || []).filter(c =>
+    c.lifecycle_stage !== "撤案" &&
+    c.lifecycle_stage !== "已結案入庫" &&
+    String(c["核定年度"] || "").trim() === yr &&
+    v2IsPureEngineering(c)
+  );
+  const activeCount = pureEngList.filter(c => String(c.lifecycle_stage || "").trim() !== "已結案").length;
+  const closedCount = pureEngList.filter(c => String(c.lifecycle_stage || "").trim() === "已結案").length;
+  return {
+    totalCount: pureEngList.length,
+    activeCount,
+    closedCount
+  };
+}
