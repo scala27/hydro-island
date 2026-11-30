@@ -15,7 +15,7 @@
         { key: 'approved_budget', label: '核定經費', visible: true, locked: false },
         { key: 'usable_budget', label: '可支用經費', visible: true, locked: false },
         { key: 'eng_code', label: '工程編號', visible: true, locked: false },
-        { key: 'exec_status', label: '執行狀態', visible: true, locked: false },
+        { key: 'exec_status', label: '狀態', visible: true, locked: false },
         { key: 'concern', label: '地方關切', visible: true, locked: false },
         { key: 'action', label: '操作', visible: true, locked: false, adminOnly: true },
         { key: 'county', label: '縣市', visible: false, locked: false },

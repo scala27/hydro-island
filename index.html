@@ -114,7 +114,7 @@
         </nav>
       </div>
 
-      <!-- 主頁籤 1：年度核定案件（由 js/v2_approval.js 渲染） -->
+      <!-- 主頁籤 1：年度核定案件（由 js/approval/ 模組群渲染） -->
       <div id="viewApproval" class="tab-view-panel" data-tab-key="approval"></div>
       <!-- 主頁籤 2：工程進度管考（由 js/progress/ 模組群渲染） -->
       <div id="viewProgress" class="tab-view-panel hidden" data-tab-key="progress"></div>
@@ -325,7 +325,13 @@
   <script src="js/admin_excel.js"></script>
   <script src="js/mobile_view.js"></script>
   <script src="js/v2_approval_columns.js"></script>
-  <script src="js/v2_approval.js"></script>
+  <script src="js/approval/approval_core.js"></script>
+  <script src="js/approval/approval_auth.js"></script>
+  <script src="js/approval/approval_view.js"></script>
+  <script src="js/approval/approval_table.js"></script>
+  <script src="js/approval/approval_import.js"></script>
+  <script src="js/approval/approval_editor.js"></script>
+  <script src="js/approval/approval_modals.js"></script>
   <script src="js/progress/progress_core.js"></script>
   <script src="js/progress/progress_view.js"></script>
   <script src="js/progress/progress_modal.js"></script>

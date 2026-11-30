@@ -195,10 +195,10 @@ function formatDualDateCell(planDate, actDate, todayStr) {
   const isOverduePlan = Boolean(p && p < todayStr && !a);
   const pHtml = p
     ? `<div class="font-mono ${isOverduePlan ? "text-rose-600 font-bold" : "text-[#1D3557]/70"}">預：${escapeHtmlAttr(p)}</div>`
-    : `<div class="text-slate-400">預：-</div>`;
+    : `<div class="font-mono text-slate-400">預：-</div>`;
   const aHtml = a
     ? `<div class="font-mono font-bold text-[#005F99]">實：${escapeHtmlAttr(a)}</div>`
-    : `<div class="text-slate-400">實：-</div>`;
+    : `<div class="font-mono text-slate-400">實：-</div>`;
   return `${pHtml}${aHtml}`;
 }
 
