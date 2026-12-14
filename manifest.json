@@ -1,0 +1,32 @@
+{
+  "id": "./index.html",
+  "name": "水岸快活島｜治水雲庫 V3",
+  "short_name": "快活島",
+  "description": "水利署河川海岸組全生命週期工程與經費管考系統",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F7F8F2",
+  "theme_color": "#E3ECD9",
+  "icons": [
+    {
+      "src": "./icon/icon-192.png",
+      "sizes": "1320x1320",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon/icon-512.png",
+      "sizes": "1320x1320",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon/icon-512.png",
+      "sizes": "1320x1320",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
