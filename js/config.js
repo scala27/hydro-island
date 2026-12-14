@@ -1,4 +1,4 @@
-const GAS_API_URL = "https://script.google.com/macros/s/AKfycby3I7fiP5uEJB4Hr2aMcNJ7kGpRFINxSEu78836RyAhCOA9ZrGBVB4CfRZTGxQg7moBOQ/exec";
+const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxFxtfYl0EQIE7sDWxITORSHSEXV3C9XOFymtSTwcynmlgSEzh-IihvzAYnPk0FdgAsBg/exec";
 
 const CHINESE_NUM_ORDER = {
   "一": 1, "一分署": 1, "第一河川分署": 1,

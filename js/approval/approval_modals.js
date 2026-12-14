@@ -1,5 +1,5 @@
 /**
- * 治水雲庫 V2 — ① 年度核定專屬彈窗 DOM 建構模組
+ * 治水雲庫 V3.1 — ① 年度核定專屬彈窗 DOM 建構模組
  */
 function ensureV2ApprovalModals() {
   if (!document.getElementById("modalV2PullMaster")) {
@@ -155,6 +155,7 @@ function ensureV2ApprovalModals() {
                 <select id="v2EdStage" class="w-full border border-[#1D3557]/20 bg-white rounded px-2 py-1 font-bold text-[#1D3557]">
                   <option value="執行管考中">執行中</option>
                   <option value="已結案">已結案</option>
+                  <option value="已結案入庫">已結案入庫</option>
                   <option value="撤案">撤案</option>
                 </select>
               </div>

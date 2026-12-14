@@ -1,5 +1,5 @@
 /**
- * 治水雲庫 V2 — ① 年度核定案件新增、編輯與跨年重核定儲存模組
+ * 治水雲庫 V3.1 — ① 年度核定案件新增、編輯、跨年重核定與結案入庫軟性防呆模組
  */
 function setV2EdNatureValue(rawNature) {
   const sel = document.getElementById("v2EdNature");
@@ -18,6 +18,31 @@ function setV2EdNatureValue(rawNature) {
     sel.appendChild(opt);
   }
   sel.value = targetVal;
+}
+
+function checkClosureCrossModuleReadiness_(uid, category) {
+  if (!uid) return [];
+  const missing = [];
+  const pureEngCats = ["工程", "維修改善工程"];
+  const isPureEng = pureEngCats.includes(String(category || "").trim());
+
+  if (isPureEng) {
+    const prog = (typeof v2ApprovalProgressMap !== "undefined" && v2ApprovalProgressMap)
+      ? v2ApprovalProgressMap[uid]
+      : null;
+    const compDate = prog ? String(prog["實際完工日"] || "").trim() : "";
+    if (!compDate) {
+      missing.push("• 【② 進度管考】尚未填寫「實際完工日」");
+    }
+  }
+
+  const ledgerInfo = (typeof v2ApprovalLedgerMap !== "undefined" && v2ApprovalLedgerMap)
+    ? v2ApprovalLedgerMap[uid]
+    : null;
+  if (!ledgerInfo || !ledgerInfo.isSettled) {
+    missing.push("• 【③ 經費登載】尚未登打有效之「決算」分錄");
+  }
+  return missing;
 }
 
 function openV2ApprovalCreateModal() {
@@ -91,7 +116,7 @@ function openV2ApprovalEditModal(uid) {
     }
   }
 
-  document.getElementById("v2EdStage").value = c.lifecycle_stage === "撤案" ? "撤案" : (c.lifecycle_stage === "已結案" ? "已結案" : "執行管考中");
+  document.getElementById("v2EdStage").value = c.lifecycle_stage === "撤案" ? "撤案" : (c.lifecycle_stage === "已結案" ? "已結案" : (c.lifecycle_stage === "已結案入庫" ? "已結案入庫" : "執行管考中"));
   document.getElementById("v2EdYear").value = c["核定年度"] || "";
   document.getElementById("v2EdPhase").value = c["核定梯次"] || "先期";
   document.getElementById("v2EdDocNo").value = c["核定文號"] || "";
@@ -139,7 +164,7 @@ async function submitV2ReapproveCase() {
   const btn = document.getElementById("btnConfirmV2Reapprove");
   if (btn) { btn.disabled = true; btn.textContent = "處理中..."; }
   try {
-    const res = await fetch(GAS_API_URL, {
+    const res = await window.fetchGasWithRetry(GAS_API_URL, {
       method: "POST",
       body: JSON.stringify({
         action: "v2_reapprove_case",
@@ -155,12 +180,12 @@ async function submitV2ReapproveCase() {
           reapprove_remark: remark
         }
       })
-    });
+    }, 3);
     const json = await res.json();
     if (json.status === "success") {
       document.getElementById("modalV2AppEdit").classList.add("hidden");
       alert(json.message);
-      await reloadAllV2Data(false);
+      window.WraIdbCache?.triggerBackgroundSync?.("all");
     } else {
       alert(json.message || "辦理失敗");
     }
@@ -177,15 +202,27 @@ async function saveV2ApprovalEdit() {
   const nameVal = document.getElementById("v2EdName").value.trim();
   if (!nameVal) return alert("請輸入案件名稱");
 
+  const nextStage = document.getElementById("v2EdStage").value;
+  const catVal = document.getElementById("v2EdCategory").value.trim();
+
+  // 結案入庫跨模組軟性防呆檢核
+  if (nextStage === "已結案入庫") {
+    const missingItems = checkClosureCrossModuleReadiness_(uid, catVal);
+    if (missingItems.length > 0) {
+      const warnMsg = `【結案入庫跨模組檢核提醒】\n案件「${nameVal}」尚有以下資料未補齊：\n\n${missingItems.join("\n")}\n\n若直接結案入庫，歷年總庫決算金額可能缺漏。確定仍要繼續結案入庫嗎？`;
+      if (!window.confirm(warnMsg)) return;
+    }
+  }
+
   const record = {
-    lifecycle_stage: document.getElementById("v2EdStage").value,
+    lifecycle_stage: nextStage,
     "核定年度": document.getElementById("v2EdYear").value.trim(),
     "核定梯次": document.getElementById("v2EdPhase").value,
     "核定文號": document.getElementById("v2EdDocNo").value.trim(),
     "工程編號": document.getElementById("v2EdCode").value.trim(),
     "分署": document.getElementById("v2EdBranch").value.trim(),
     "性質": document.getElementById("v2EdNature").value.trim(),
-    "類別": document.getElementById("v2EdCategory").value.trim(),
+    "類別": catVal,
     "縣市": document.getElementById("v2EdCounty").value.trim().replace(/台/g, "臺"),
     "鄉鎮": document.getElementById("v2EdTown").value.trim().replace(/台/g, "臺"),
     "水系": document.getElementById("v2EdWater").value.trim(),
@@ -207,19 +244,27 @@ async function saveV2ApprovalEdit() {
   const btn = document.getElementById("btnSaveV2ApprovalEdit");
   if (btn) { btn.disabled = true; btn.textContent = "儲存中..."; }
   try {
-    const res = await fetch(GAS_API_URL, {
+    const res = await window.fetchGasWithRetry(GAS_API_URL, {
       method: "POST",
       body: JSON.stringify({
         action: isCreate ? "v2_create_approval" : "v2_update_approval",
         passcode: v2AuthState.passcode,
         record
       })
-    });
+    }, 3);
     const json = await res.json();
     if (json.status === "success") {
+      if (!isCreate) {
+        const idx = (v2ActiveCases || []).findIndex(x => x.case_uid === uid);
+        if (idx >= 0) v2ActiveCases[idx] = Object.assign({}, v2ActiveCases[idx], record);
+      } else if (json.case_uid || json.uid) {
+        v2ActiveCases.unshift(Object.assign({}, record, { case_uid: json.case_uid || json.uid }));
+      }
+      renderApprovalView();
       document.getElementById("modalV2AppEdit").classList.add("hidden");
-      alert(json.message);
-      await reloadAllV2Data(false);
+      window.WraIdbCache?.updateCachedSheetData?.("cases_approved", v2ActiveCases);
+      alert(json.message || "儲存成功");
+      window.WraIdbCache?.triggerBackgroundSync?.("all");
     } else {
       alert(json.message || "儲存失敗");
     }

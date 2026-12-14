@@ -1,0 +1,237 @@
+/* ==========================================================================
+   治水雲庫 V3.1 — 《水岸快活島》全站奶油鼠尾草綠減壓療癒主題 (css/v3_healing_theme.css)
+   更換全站色票只需修改 :root 色碼，不更動既有版面架構與響應式斷點
+   ========================================================================== */
+
+:root {
+  --heal-bg-canvas: #f7f8f2;
+  --heal-surface: #ffffff;
+  --heal-surface-warm: #fafbf6;
+  --heal-sage-50: #f4f7f0;
+  --heal-sage-100: #e7eee0;
+  --heal-sage-200: #d5e1cb;
+  --heal-sage-300: #b9ccb0;
+  --heal-sage-600: #4c735b;
+  --heal-sage-700: #395946;
+  --heal-ink-primary: #273b2f;
+  --heal-ink-secondary: #53685b;
+  --heal-ink-muted: #7a8d81;
+  --heal-terracotta: #d96b43;
+  --heal-terracotta-hover: #c35933;
+  --heal-border: #dce4d3;
+  --heal-shadow-sm: 0 2px 10px rgba(45, 68, 54, 0.05);
+  --heal-shadow-md: 0 8px 24px rgba(45, 68, 54, 0.08);
+}
+
+/* 1. 全站外層畫布由深藍改為溫潤奶油宣紙白 */
+body,
+body.bg-\[\#1D3557\] {
+  background: linear-gradient(180deg, #f8f9f4 0%, #f1f5eb 100%) !important;
+  color: var(--heal-ink-primary) !important;
+}
+
+/* 2. 頂部主導覽列（奶油鼠尾草綠漸層＋水岸快活島插畫字標） */
+body > header,
+header.bg-\[\#1D3557\] {
+  background: linear-gradient(135deg, #eef3e8 0%, #dfead6 60%, #d3e3c7 100%) !important;
+  color: var(--heal-ink-primary) !important;
+  border-bottom: 1px solid var(--heal-sage-200) !important;
+  box-shadow: var(--heal-shadow-sm) !important;
+}
+
+@keyframes hdrFlagWave {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(4.5deg); }
+}
+
+@keyframes hdrLeafSway {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(5deg); }
+}
+
+#hdrIslandLogo .hdr-island-flag {
+  transform-origin: 306px 25px;
+  animation: hdrFlagWave 3.2s ease-in-out infinite;
+}
+
+#hdrIslandLogo .hdr-island-leaf {
+  transform-origin: 48px 53px;
+  animation: hdrLeafSway 3.6s ease-in-out infinite;
+}
+
+@media (max-width: 768px) {
+  #hdrIslandLogo .hdr-island-deco {
+    display: none !important;
+  }
+  .hdr-island-wrap {
+    width: 148px;
+    overflow: hidden;
+  }
+  #hdrIslandLogo {
+    width: 215px !important;
+    max-width: none !important;
+    height: 46px !important;
+    margin-left: -34px !important;
+  }
+}
+
+body > header #syncStatusWrapper,
+body > header button.icon-tip {
+  color: var(--heal-sage-700) !important;
+}
+
+body > header button.icon-tip:hover {
+  color: var(--heal-terracotta) !important;
+}
+
+#v2HeaderAuthBox {
+  border-left-color: var(--heal-sage-300) !important;
+}
+
+#v2AuthStatusBadge,
+#v2AuthStatusBadge span {
+  white-space: nowrap !important;
+}
+
+#btnOpenV3UserAdmin {
+  background: var(--heal-sage-600) !important;
+  color: #ffffff !important;
+  border-color: var(--heal-sage-700) !important;
+  white-space: nowrap !important;
+}
+
+#btnOpenV3UserAdmin:hover {
+  background: var(--heal-sage-700) !important;
+}
+
+#btnQuickLoginTrigger {
+  background: rgba(255, 255, 255, 0.85) !important;
+  color: var(--heal-sage-700) !important;
+  border-color: var(--heal-sage-300) !important;
+  white-space: nowrap !important;
+}
+
+#btnQuickLoginTrigger:hover {
+  background: var(--heal-terracotta) !important;
+  color: #ffffff !important;
+  border-color: var(--heal-terracotta) !important;
+}
+
+/* 3. 主內容外框與 KPI 統計卡片 */
+main > section.bg-\[\#F7F5F0\] {
+  background: var(--heal-surface-warm) !important;
+  border: 1px solid var(--heal-border) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--heal-shadow-sm) !important;
+}
+
+#kpiSection > div.bg-\[\#ED6D35\] {
+  background: linear-gradient(135deg, #df734c 0%, #d15f38 100%) !important;
+  border-color: #c85832 !important;
+}
+
+#kpiSection > div.bg-\[\#FAF3E0\] {
+  background: var(--heal-surface) !important;
+  border-color: var(--heal-border) !important;
+}
+
+#kpiSection .text-\[\#1D3557\],
+#kpiSection .text-\[\#004E89\] {
+  color: var(--heal-ink-primary) !important;
+}
+
+#kpiSection .text-\[\#ED6D35\] {
+  color: var(--heal-terracotta) !important;
+}
+
+/* 4. 主功能分頁列（⓪ 會前提報 ～ ⑤ 歷年總庫） */
+.v2-main-nav {
+  background: var(--heal-sage-100) !important;
+  border-color: var(--heal-sage-200) !important;
+  border-radius: 12px !important;
+}
+
+.v2-main-nav .tab-nav-btn {
+  color: var(--heal-ink-secondary) !important;
+  border-radius: 9px !important;
+  white-space: nowrap !important;
+}
+
+.v2-main-nav .tab-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.65) !important;
+  color: var(--heal-ink-primary) !important;
+}
+
+.v2-main-nav .tab-nav-btn.is-tab-active,
+.v2-main-nav .tab-nav-btn.bg-\[\#1D3557\] {
+  background: var(--heal-sage-600) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(76, 115, 91, 0.25) !important;
+}
+
+/* 5. 次分頁切換與各模組按鈕色系整合 */
+.master-subtab-btn.is-active,
+.bg-\[\#004E89\] {
+  background-color: var(--heal-sage-600) !important;
+  border-color: var(--heal-sage-600) !important;
+  color: #ffffff !important;
+}
+
+.bg-\[\#1D3557\] {
+  background-color: var(--heal-sage-700) !important;
+}
+
+.bg-\[\#ED6D35\] {
+  background-color: var(--heal-terracotta) !important;
+}
+
+.hover\:bg-\[\#D65A24\]:hover,
+.hover\:bg-\[\#ED6D35\]:hover {
+  background-color: var(--heal-terracotta-hover) !important;
+}
+
+.bg-\[\#FAF3E0\],
+.bg-\[\#FAF3E0\]\/55 {
+  background-color: var(--heal-sage-50) !important;
+}
+
+.text-\[\#1D3557\],
+.text-\[\#004E89\] {
+  color: var(--heal-ink-primary) !important;
+}
+
+.text-\[\#1D3557\]\/75,
+.text-\[\#1D3557\]\/70,
+.text-\[\#1D3557\]\/80 {
+  color: var(--heal-ink-secondary) !important;
+}
+
+/* 6. 全站表格表頭與列懸停柔化 */
+table thead th {
+  background-color: var(--heal-sage-100) !important;
+  color: var(--heal-ink-primary) !important;
+  border-bottom: 2px solid var(--heal-sage-200) !important;
+}
+
+table tbody tr:hover {
+  background-color: var(--heal-sage-50) !important;
+}
+
+/* 7. 輸入框與下拉選單邊框柔化 */
+main input[type="text"],
+main input[type="search"],
+main input[type="number"],
+main input[type="date"],
+main select,
+main textarea {
+  border-color: var(--heal-sage-300) !important;
+  color: var(--heal-ink-primary) !important;
+}
+
+main input:focus,
+main select:focus,
+main textarea:focus {
+  outline: none !important;
+  border-color: var(--heal-sage-600) !important;
+  box-shadow: 0 0 0 2px rgba(76, 115, 91, 0.16) !important;
+}
